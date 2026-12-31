@@ -1,9 +1,9 @@
 'use strict';
 // Avatarlar (SVG) və səs effektləri (WebAudio) — xarici fayl tələb olunmur.
-const PALETTE = ['#a4161a', '#b08d35', '#3d5a80', '#2f6f4e', '#6d3b8c', '#8a4b2a', '#33696f', '#8c2f52'];
+const PALETTE = ['#a4161a', '#b08d35', '#3d5a80', '#2f6f4e', '#6d3b8c', '#8a4b2a', '#33696f', '#8c2f52', '#5b6b2a', '#444a9c', '#9a5a12', '#52606d'];
 
 function avatarSVG(i) {
-  const bg = PALETTE[i % 8];
+  const bg = PALETTE[i % 12];
   const skin = ['#f1c7a3', '#d9a07a', '#a9714b', '#f5d5bb'][(i * 3) % 4];
   const hats = [
     '<path d="M14 25h36l-2-4h-5l-3-12q-8-4-16 0l-3 12h-5z" fill="#151012"/><path d="M21 20h22v3H21z" fill="#d4af37"/>',

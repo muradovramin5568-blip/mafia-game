@@ -5,11 +5,18 @@ const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GameError } = require('./src/game');
+const { makeCode, checkCode } = require('./src/subscription');
 
 const MAX_ROOMS = 500;
 const EMPTY_ROOM_TTL = 10 * 60 * 1000;
 
-function createServer({ times } = {}) {
+function createServer({
+  times,
+  // Ödənişli rejim yalnız SUB_SECRET təyin ediləndə işə düşür
+  subSecret = process.env.SUB_SECRET,
+  adminKey = process.env.ADMIN_KEY,
+  contact = process.env.SUB_CONTACT || '',
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -22,6 +29,22 @@ function createServer({ times } = {}) {
   });
   app.get('/healthz', (req, res) => res.send('ok'));
   app.use(express.static(path.join(__dirname, 'public')));
+  app.get('/config', (req, res) => res.json({ paid: !!subSecret, contact }));
+
+  let adminFails = 0;
+  setInterval(() => { adminFails = 0; }, 60 * 1000).unref();
+  app.post('/admin/code', express.json({ limit: '1kb' }), (req, res) => {
+    if (!subSecret || !adminKey || adminKey.length < 12) return res.status(404).json({ error: 'Ödənişli rejim qurulmayıb.' });
+    if (adminFails >= 10) return res.status(429).json({ error: 'Bir dəqiqə gözləyin.' });
+    const hash = (v) => crypto.createHash('sha256').update(String(v ?? '')).digest();
+    if (!crypto.timingSafeEqual(hash(req.body?.key), hash(adminKey))) {
+      adminFails += 1;
+      return res.status(403).json({ error: 'Admin açarı səhvdir.' });
+    }
+    const days = Number(req.body.days);
+    if (!Number.isInteger(days) || days < 1 || days > 366) return res.status(400).json({ error: 'Müddət 1–366 gün olmalıdır.' });
+    res.json({ code: makeCode(subSecret, days) });
+  });
 
   const server = http.createServer(app);
   const io = new Server(server, { maxHttpBufferSize: 4096 });
@@ -81,12 +104,20 @@ function createServer({ times } = {}) {
       });
     }
 
-    on('create', ({ name }) => {
+    on('create', ({ name, license }) => {
       if (rooms.size >= MAX_ROOMS) throw new GameError('Server doludur, sonra yenidən cəhd edin.');
       const clean = cleanName(name);
+      let sub = null;
+      if (subSecret) {
+        sub = checkCode(subSecret, license);
+        if (!sub) throw new GameError('Abunə kodu yanlışdır və ya vaxtı bitib.');
+        const busy = [...rooms.values()].some((x) => x.license === sub && x.players.some((p) => p.connected));
+        if (busy) throw new GameError('Bu abunə kodu ilə artıq aktiv otaq var.');
+      }
       let code;
       do code = String(crypto.randomInt(100000, 1000000)); while (rooms.has(code));
       const r = new Room(code, broadcast, times);
+      r.license = sub;
       rooms.set(code, r);
       const p = r.addPlayer(clean);
       attach(r, p);

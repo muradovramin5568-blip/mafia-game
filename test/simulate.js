@@ -1,8 +1,10 @@
 'use strict';
-// 5 virtual oyunçu ilə tam oyun testi: npm test
+// 5 və 12 virtual oyunçu ilə oyun testi: npm test
 const assert = require('assert');
 const { io } = require('socket.io-client');
 const { createServer } = require('../server');
+const { rolesFor } = require('../src/game');
+const { makeCode } = require('../src/subscription');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const times = { nightMin: 50, night: 3000, day: 3000, vote: 3000, lobbyGrace: 2000, hostGrace: 200 };
@@ -33,8 +35,8 @@ const times = { nightMin: 50, night: 3000, day: 3000, vote: 3000, lobbyGrace: 20
     assert.ok(res.ok, res.error);
     tokens.push(res.token);
   }
-  const sixth = await cs[5].emit('join', { name: 'Altıncı', code: created.code });
-  assert.equal(sixth.ok, false, '6-cı oyunçu qəbul edilməməlidir');
+  assert.ok((await cs[5].emit('join', { name: 'Altıncı', code: created.code })).ok, '6-cı oyunçu qəbul edilməlidir');
+  assert.ok((await cs[5].emit('leave')).ok);
   assert.equal((await cs[1].emit('start')).ok, false, 'yalnız sahib başlada bilər');
   assert.ok((await host.emit('start')).ok);
   await sleep(100);
@@ -127,6 +129,56 @@ const times = { nightMin: 50, night: 3000, day: 3000, vote: 3000, lobbyGrace: 20
   }
   assert.equal(host.state.winner, 'mafia');
   assert.equal(host.state.matches.length, 2);
+
+  // 12 nəfərlik otaq: 3 Mafiya, 13-cü qəbul edilmir
+  const big = [];
+  for (let k = 0; k < 13; k++) big.push(await client());
+  const room = await big[0].emit('create', { name: 'Oyunçu0' });
+  for (let k = 1; k < 12; k++) assert.ok((await big[k].emit('join', { name: `Oyunçu${k}`, code: room.code })).ok);
+  assert.equal((await big[12].emit('join', { name: 'Artıq', code: room.code })).ok, false);
+  assert.ok((await big[0].emit('start')).ok);
+  await sleep(150);
+  const twelve = big.slice(0, 12);
+  const gang = twelve.filter((c) => c.state.me.role === 'mafia');
+  assert.equal(gang.length, 3);
+  assert.equal(new Set(twelve.map((c) => c.state.players.find((p) => p.id === c.state.me.id).avatar)).size, 12);
+  for (const c of twelve) {
+    const seen = c.state.players.filter((p) => p.role && p.id !== c.state.me.id);
+    assert.equal(seen.length, gang.includes(c) ? 2 : 0, 'yalnız Mafiya yoldaşlarını görür');
+  }
+  const town = twelve.filter((c) => !gang.includes(c));
+  assert.equal((await gang[0].emit('night', { target: gang[1].state.me.id })).ok, false);
+  const victim = town.find((c) => c.state.me.role === 'sakin');
+  for (const g of gang) assert.ok((await g.emit('night', { target: victim.state.me.id })).ok);
+  await sleep(50);
+  assert.equal(gang[0].state.me.action.team.length, 3);
+  assert.ok((await town.find((c) => c.state.me.role === 'komissar').emit('night', { target: gang[0].state.me.id })).ok);
+  assert.ok((await town.find((c) => c.state.me.role === 'hekim').emit('night', { target: gang[0].state.me.id })).ok);
+  await sleep(200);
+  assert.equal(victim.state.phase, 'day');
+  assert.equal(victim.state.me.alive, false);
+  assert.deepEqual([5, 6, 7, 9, 10, 12].map((n) => rolesFor(n).filter((x) => x === 'mafia').length), [1, 1, 2, 2, 3, 3]);
+  big.forEach((c) => c.socket.disconnect());
+  await sleep(100);
+
+  // Ödənişli rejim: kodsuz, saxta və vaxtı bitmiş kodla otaq yaradılmır
+  const paid = createServer({ times, subSecret: 's'.repeat(32), adminKey: 'admin-acari-123456' });
+  await new Promise((r) => paid.server.listen(0, r));
+  const base = `http://localhost:${paid.server.address().port}`;
+  const post = (key) => fetch(`${base}/admin/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, days: 30 }) });
+  assert.equal((await post('yanlış')).status, 403);
+  const { code: license } = await (await post('admin-acari-123456')).json();
+  const buyer = async (lic) => {
+    const s = io(base, { transports: ['websocket'], forceNew: true });
+    await new Promise((r) => s.on('connect', r));
+    const res = await new Promise((r) => s.emit('create', { name: 'Alıcı', license: lic }, r));
+    return { s, res };
+  };
+  const tries = [await buyer(''), await buyer(license.slice(0, -1) + (license.endsWith('0') ? '1' : '0')),
+    await buyer(makeCode('s'.repeat(32), 1, Date.now() - 5 * 86400000)), await buyer(license), await buyer(license)];
+  assert.deepEqual(tries.map((x) => x.res.ok), [false, false, false, true, false]);
+  tries.forEach((x) => x.s.disconnect());
+  paid.io.close();
 
   // Sahib ayrılanda sahiblik ötürülür
   await host.emit('restart');

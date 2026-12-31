@@ -21,10 +21,15 @@
 
   <main id="home" class="home">
     <h1>Şəhər yatır.<br><em>Mafiya oyanır.</em></h1>
-    <p class="muted">5 oyunçu · 1 Mafiya · 1 Komissar · 1 Həkim · 2 Sakin</p>
+    <p class="muted tagline">5–12 oyunçu · Gizli rollar · Canlı müzakirə</p>
     <div class="panel">
       <label for="name">Adınız</label>
       <input id="name" maxlength="16" autocomplete="nickname" placeholder="Məs: Nigar">
+      <div id="subBox" class="hidden">
+        <label for="license">Abunə kodu (yalnız otaq yaradan üçün)</label>
+        <input id="license" autocomplete="off" placeholder="MF-…">
+        <div id="subContact" class="muted"></div>
+      </div>
       <button id="createBtn" class="primary">Otaq yarat</button>
       <div class="divider">və ya koda qoşul</div>
       <div class="row">

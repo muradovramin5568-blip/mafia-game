@@ -165,15 +165,25 @@ function renderPrompt(isHost) {
   const say = (t, cls = '') => items.push(el('p', cls, t));
 
   if (s.phase === 'lobby') {
+    const n = s.players.length;
     const online = s.players.filter((p) => p.connected).length;
-    say(`Oyunçular: ${s.players.length}/5`, 'big');
+    say(`Oyunçular: ${n}/${s.max}`, 'big');
+    const meter = el('div', 'meter');
+    const fill = el('i');
+    fill.style.width = `${(n / s.max) * 100}%`;
+    meter.append(fill);
+    items.push(meter);
+    const total = Math.max(s.min, n);
+    const chips = el('div', 'chips');
+    for (const t of [`🔪 ${s.mafiaTotal} Mafiya`, '🕵️ 1 Komissar', '💉 1 Həkim', `🏙️ ${total - s.mafiaTotal - 2} Sakin`]) chips.append(el('span', 'chip', t));
+    items.push(chips);
     if (isHost) {
       const b = button('Oyunu başlat', 'primary', () => send('start'));
-      b.disabled = !(s.players.length === 5 && online === 5);
+      b.disabled = !(n >= s.min && online === n);
       items.push(b);
-      if (b.disabled) say('5 oyunçu qoşulanda başlada bilərsiniz. Kodu dostlarınıza göndərin.', 'muted');
+      if (b.disabled) say(`Ən azı ${s.min} oyunçu qoşulu olanda başlada bilərsiniz (maksimum ${s.max}).`, 'muted');
     } else {
-      say(s.players.length < 5 ? 'Digər oyunçular gözlənilir…' : 'Otaq sahibinin oyunu başlatması gözlənilir…', 'muted');
+      say(n < s.min ? 'Digər oyunçular gözlənilir…' : 'Otaq sahibinin oyunu başlatması gözlənilir…', 'muted');
     }
   } else if (!me.alive && s.phase !== 'ended') {
     say('Siz oyundan çıxmısınız. İzləyə bilərsiniz, amma səs verə və yaza bilməzsiniz.', 'muted');
@@ -224,8 +234,10 @@ function renderPlayers() {
     if (p.ready) card.append(el('div', 'badge', 'Hazırdır'));
 
     if (s.phase === 'night' && me.action && p.alive) {
+      const picks = me.action.team.filter((t) => t.target === p.id).map((t) => t.by);
+      if (picks.length) card.append(el('div', 'badge', `🔪 ${picks.join(', ')}`));
       if (me.action.chosen === p.id) card.classList.add('chosen');
-      else if (!me.action.chosen && me.action.blocked !== p.id) {
+      else if (!me.action.chosen && !me.action.blocked.includes(p.id)) {
         const label = { mafia: 'Seç', komissar: 'Yoxla', hekim: 'Xilas et' }[me.role];
         card.append(button(label, 'act', () => send('night', { target: p.id })));
       }
@@ -236,7 +248,8 @@ function renderPlayers() {
     }
     return card;
   });
-  for (let i = s.players.length; i < 5; i++) {
+  // Boş yerlər yalnız minimum saya qədər göstərilir
+  for (let i = s.players.length; s.phase === 'lobby' && i < s.min; i++) {
     const card = el('div', 'player empty');
     card.append(el('div', 'avatar', '?'), el('div', 'pname', 'Boş yer'));
     cards.push(card);
@@ -253,7 +266,7 @@ function renderVoteResult() {
   for (const c of v.counts) {
     const row = el('div', 'bar');
     const fill = el('i');
-    fill.style.width = `${c.count * 20}%`;
+    fill.style.width = `${(c.count / v.rows.length) * 100}%`;
     row.append(fill, el('span', '', `${c.name}: ${c.count} səs`));
     nodes.push(row);
   }
@@ -332,7 +345,18 @@ async function copy(text, ok) {
 
 document.addEventListener('pointerdown', () => Sound.unlock());
 document.addEventListener('keydown', () => Sound.unlock());
-$('createBtn').onclick = () => send('create', { name: $('name').value }, enter);
+$('createBtn').onclick = () => {
+  const license = $('license').value.trim();
+  send('create', { name: $('name').value, license }, (res) => {
+    if (res.ok && license) try { localStorage.setItem('license', license); } catch {}
+    enter(res);
+  });
+};
+fetch('/config').then((r) => r.json()).then((c) => {
+  $('subBox').classList.toggle('hidden', !c.paid);
+  $('subContact').textContent = c.contact;
+  try { $('license').value = localStorage.getItem('license') || ''; } catch {}
+}).catch(() => {});
 $('joinBtn').onclick = () => {
   if (!/^\d{6}$/.test($('code').value)) return toast('6 rəqəmli kodu daxil edin.');
   send('join', { name: $('name').value, code: $('code').value }, enter);

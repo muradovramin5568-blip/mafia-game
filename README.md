@@ -1,4 +1,4 @@
-# Mafiya Onlayn — 5 nəfərlik oyun
+# Mafiya Onlayn — 5–12 nəfərlik oyun
 
 ## Fayllar
 | Fayl | Nədir |
@@ -37,12 +37,14 @@ Node.js 18+ lazımdır.
 - Server yenidən başlayanda otaqlar silinir (məlumat yalnız yaddaşda saxlanılır).
 
 ## Qaydalar
-- Rollar: 1 Mafiya, 1 Komissar, 1 Həkim, 2 Sakin.
+- Oyunçu sayı: 5–12. Komissar 1, Həkim 1, qalanları Sakin.
+- Mafiya: 5–6 nəfərdə 1, 7–9 nəfərdə 2, 10–12 nəfərdə 3. Mafiya üzvləri bir-birini və seçimlərini görür;
+  ən çox seçilən hədəf vurulur, bərabərlikdə təsadüfi biri.
 - Gecə (ən çox 60 san.): Mafiya seçir, Komissar yoxlayır, Həkim xilas edir.
   Həkim özünü seçə bilər, amma eyni adamı ardıcıl iki gecə yox.
 - Gün (ən çox 3 dəq.): yazılı söhbət. Sağ olanların hamısı "hazıram" deyəndə səsvermə tez başlayır.
 - Səsvermə (ən çox 60 san.): ən çox səs alan çıxır; bərabərlikdə heç kim çıxmır. Səslər sonda açıqlanır.
-- Şəhər Mafiyanı çıxaranda qalib gəlir. Mafiya ilə cəmi 1 nəfər qalanda Mafiya qalib gəlir.
+- Şəhər Mafiyanı çıxaranda qalib gəlir. Mafiyanın sayı digərlərinin sayına çatanda Mafiya qalib gəlir.
 - Bağlantısı kəsilən oyunçu səhifəni yeniləməklə qayıdır; tab bağlanıbsa "Əvvəlki oyuna qayıt" düyməsi var.
 
 ## Təhlükəsizlik
@@ -50,3 +52,18 @@ Node.js 18+ lazımdır.
 - Hər hərəkət serverdə yoxlanılır (mərhələ, rol, sağ olma, hədəf).
 - Yenidən qoşulma gizli token ilə olur.
 - Sorğu limiti, kod təxmininə qarşı məhdudiyyət, CSP başlığı; istifadəçi mətni HTML kimi icra olunmur.
+
+## Aylıq ödənişli rejim (istəyə görə)
+Render → xidmət → **Environment** bölməsində əlavə edin:
+
+| Ad | Dəyər |
+|---|---|
+| `SUB_SECRET` | ən azı 32 simvolluq təsadüfi mətn (heç kimə verməyin, GitHub-a yazmayın) |
+| `ADMIN_KEY` | sizin admin açarınız, ən azı 12 simvol |
+| `SUB_CONTACT` | məs. `Abunə: ayda X AZN, WhatsApp +994...` |
+
+`SUB_SECRET` əlavə edilməyənə qədər oyun hamı üçün pulsuzdur. Ödəniş aldıqdan sonra
+`https://SIZIN-LINK/admin.html` səhifəsində 30 günlük kod yaradıb müştəriyə göndərin.
+Otağı yalnız kodu olan yaradır, qoşulanlar pulsuzdur. Bir kodla eyni anda bir otaq açılır.
+Tək kodu vaxtından əvvəl ləğv etmək olmur; `SUB_SECRET` dəyişsəniz bütün kodlar ləğv olur.
+Ödəniş bu rejimdə avtomatik deyil.

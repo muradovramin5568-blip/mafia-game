@@ -2,8 +2,14 @@
 // Bütün oyun qaydaları yalnız burada (serverdə) icra olunur.
 const crypto = require('crypto');
 
-const SIZE = 5;
-const ROLES = ['mafia', 'komissar', 'hekim', 'sakin', 'sakin'];
+const MIN = 5;
+const MAX = 12;
+// 5–6 oyunçu: 1 Mafiya, 7–9: 2 Mafiya, 10–12: 3 Mafiya
+const mafiaCount = (n) => (n >= 10 ? 3 : n >= 7 ? 2 : 1);
+const rolesFor = (n) => [
+  ...Array(mafiaCount(n)).fill('mafia'), 'komissar', 'hekim',
+  ...Array(n - mafiaCount(n) - 2).fill('sakin'),
+];
 const ROLE_NAMES = { mafia: 'Mafiya', komissar: 'Komissar', hekim: 'Həkim', sakin: 'Sakin' };
 const ACTION_ROLES = ['mafia', 'komissar', 'hekim'];
 const DEFAULT_TIMES = { nightMin: 8000, night: 60000, day: 180000, vote: 60000, lobbyGrace: 300000, hostGrace: 30000 };
@@ -35,6 +41,7 @@ class Room {
     this.history = [];
     this.secretLog = [];     // yalnız oyun bitəndə açılır
     this.actions = {};
+    this.mafiaPicks = new Map();
     this.votes = new Map();
     this.ready = new Set();
     this.checks = [];
@@ -56,11 +63,11 @@ class Room {
 
   addPlayer(name) {
     if (this.phase !== 'lobby') fail('Bu otaqda oyun artıq gedir.');
-    if (this.players.length >= SIZE) fail('Otaq doludur (5/5).');
+    if (this.players.length >= MAX) fail(`Otaq doludur (${MAX}/${MAX}).`);
     const key = name.toLocaleLowerCase('az');
     if (this.players.some((p) => p.name.toLocaleLowerCase('az') === key)) fail('Bu ad otaqda artıq var.');
     const used = new Set(this.players.map((p) => p.avatar));
-    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => !used.has(i));
+    const free = [...Array(MAX).keys()].filter((i) => !used.has(i));
     const p = {
       id: crypto.randomUUID(),
       token: crypto.randomBytes(24).toString('hex'),
@@ -132,7 +139,9 @@ class Room {
       for (const [voter, target] of this.votes) if (target === p.id) this.votes.delete(voter);
       this.ready.delete(p.id);
       for (const r of ACTION_ROLES) if (this.actions[r] === p.id) delete this.actions[r];
-      if (p.role && this.actions[p.role] && wasAlive) delete this.actions[p.role];
+      if (p.role && this.actions[p.role] && wasAlive && p.role !== 'mafia') delete this.actions[p.role];
+      this.mafiaPicks.delete(p.id);
+      for (const [by, target] of this.mafiaPicks) if (target === p.id) this.mafiaPicks.delete(by);
       this.passHost(true);
       if (!this.checkWin()) this.advanceIfComplete();
     } else {
@@ -143,10 +152,10 @@ class Room {
   start(p) {
     if (p.id !== this.hostId) fail('Oyunu yalnız otaq sahibi başlada bilər.');
     if (this.phase !== 'lobby') fail('Oyun artıq başlayıb.');
-    if (this.players.length !== SIZE || !this.players.every((x) => x.connected)) {
-      fail('Oyunun başlaması üçün 5 oyunçunun hamısı qoşulu olmalıdır.');
+    if (this.players.length < MIN || !this.players.every((x) => x.connected)) {
+      fail(`Ən azı ${MIN} oyunçu olmalı və hamısı qoşulu olmalıdır.`);
     }
-    const roles = [...ROLES];
+    const roles = rolesFor(this.players.length);
     for (let i = roles.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [roles[i], roles[j]] = [roles[j], roles[i]];
@@ -174,6 +183,7 @@ class Room {
     this.phase = 'night';
     this.round += 1;
     this.actions = {};
+    this.mafiaPicks = new Map();
     this.minNightPassed = false;
     this.deadline = Date.now() + this.times.night;
     this.log(`${ord(this.round)} gecə. Şəhər yatır...`, 'phase');
@@ -188,19 +198,33 @@ class Room {
   nightAction(p, targetId) {
     if (this.phase !== 'night') fail('Hazırda gecə deyil.');
     if (!p.alive || !ACTION_ROLES.includes(p.role)) fail('Sizin gecə hərəkətiniz yoxdur.');
-    if (this.actions[p.role]) fail('Seçiminizi artıq etmisiniz.');
+    const acted = p.role === 'mafia' ? this.mafiaPicks.has(p.id) : this.actions[p.role];
+    if (acted) fail('Seçiminizi artıq etmisiniz.');
     const t = this.player(targetId);
     if (!t || !t.alive) fail('Yanlış seçim.');
-    if (p.role !== 'hekim' && t.id === p.id) fail('Özünüzü seçə bilməzsiniz.');
+    if (p.role === 'mafia' && t.role === 'mafia') fail('Mafiya üzvünü seçə bilməzsiniz.');
+    if (p.role === 'komissar' && t.id === p.id) fail('Özünüzü seçə bilməzsiniz.');
     if (p.role === 'hekim' && t.id === this.lastSaved) fail('Eyni oyunçunu ardıcıl iki gecə xilas edə bilməzsiniz.');
-    this.actions[p.role] = t.id;
+    if (p.role === 'mafia') this.mafiaPicks.set(p.id, t.id);
+    else this.actions[p.role] = t.id;
     if (p.role === 'komissar') this.checks.push({ round: this.round, targetId: t.id, name: t.name, mafia: t.role === 'mafia' });
     this.advanceIfComplete();
   }
 
+  // Bir neçə Mafiya varsa, ən çox səs alan hədəf; bərabərlikdə təsadüfi
+  mafiaTarget() {
+    const tally = new Map();
+    for (const [by, t] of this.mafiaPicks) if (this.player(by)?.alive) tally.set(t, (tally.get(t) || 0) + 1);
+    if (!tally.size) return undefined;
+    const max = Math.max(...tally.values());
+    const top = [...tally.keys()].filter((id) => tally.get(id) === max);
+    return top[crypto.randomInt(top.length)];
+  }
+
   resolveNight() {
     if (this.phase !== 'night') return;
-    const { mafia, komissar, hekim } = this.actions;
+    const { komissar, hekim } = this.actions;
+    const mafia = this.mafiaTarget();
     const name = (id) => this.player(id)?.name ?? '—';
     this.secretLog.push(`${ord(this.round)} gecə: Mafiya → ${name(mafia)}, Komissar → ${name(komissar)}, Həkim → ${name(hekim)}.`);
     this.lastSaved = hekim ?? null;
@@ -281,7 +305,8 @@ class Room {
   advanceIfComplete() {
     const alive = this.alive();
     if (this.phase === 'night') {
-      const done = alive.filter((p) => ACTION_ROLES.includes(p.role)).every((p) => this.actions[p.role]);
+      const done = alive.filter((p) => ACTION_ROLES.includes(p.role))
+        .every((p) => (p.role === 'mafia' ? this.mafiaPicks.has(p.id) : this.actions[p.role]));
       if (done && this.minNightPassed) this.resolveNight();
     } else if (this.phase === 'day') {
       if (alive.every((p) => this.ready.has(p.id))) this.startVote();
@@ -305,7 +330,7 @@ class Room {
       no: this.matches.length + 1,
       winner: this.winner,
       rounds: this.round,
-      mafia: this.players.find((p) => p.role === 'mafia')?.name ?? '—',
+      mafia: this.players.filter((p) => p.role === 'mafia').map((p) => p.name).join(', '),
     });
     return true;
   }
@@ -320,11 +345,15 @@ class Room {
   // Hər oyunçuya YALNIZ görməli olduğu məlumat göndərilir.
   viewFor(me) {
     const ended = this.phase === 'ended';
+    const isMafia = me.role === 'mafia';
     let action = null;
     if (me.alive && this.phase === 'night' && ACTION_ROLES.includes(me.role)) {
       action = {
-        chosen: this.actions[me.role] ?? null,
-        blocked: me.role === 'hekim' ? this.lastSaved : me.id,
+        chosen: (isMafia ? this.mafiaPicks.get(me.id) : this.actions[me.role]) ?? null,
+        blocked: isMafia ? this.players.filter((p) => p.role === 'mafia').map((p) => p.id)
+          : [me.role === 'hekim' ? this.lastSaved : me.id],
+        // Yoldaşların seçimi yalnız Mafiyaya göndərilir
+        team: isMafia ? [...this.mafiaPicks].map(([by, t]) => ({ by: this.player(by)?.name, target: t })) : [],
       };
     }
     return {
@@ -333,6 +362,9 @@ class Room {
       round: this.round,
       timeLeft: this.deadline ? Math.max(0, this.deadline - Date.now()) : null,
       hostId: this.hostId,
+      min: MIN,
+      max: MAX,
+      mafiaTotal: mafiaCount(Math.max(MIN, this.players.length)),
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -340,7 +372,7 @@ class Room {
         connected: p.connected,
         left: !!p.left,
         alive: p.alive,
-        role: ended || !p.alive || p.id === me.id ? p.role : null,
+        role: ended || !p.alive || p.id === me.id || (isMafia && p.role === 'mafia') ? p.role : null,
         voted: this.phase === 'vote' && this.votes.has(p.id),
         ready: this.phase === 'day' && this.ready.has(p.id),
       })),
@@ -363,4 +395,4 @@ class Room {
   }
 }
 
-module.exports = { Room, GameError, SIZE };
+module.exports = { Room, GameError, MIN, MAX, rolesFor };

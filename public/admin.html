@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Abunə kodu yarat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="home">
+    <h2>Abunə kodu yarat</h2>
+    <form id="f" class="panel">
+      <label for="key">Admin açarı</label>
+      <input id="key" type="password" required>
+      <label for="days">Müddət (gün)</label>
+      <input id="days" type="number" min="1" max="366" value="30" required>
+      <button class="primary">Kod yarat</button>
+      <input id="out" readonly placeholder="Kod burada görünəcək">
+    </form>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>
