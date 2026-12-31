@@ -4,20 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Abunə kodu yarat</title>
+  <title>Admin paneli</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="home">
-    <h2>Abunə kodu yarat</h2>
-    <form id="f" class="panel">
+    <h2>Admin paneli</h2>
+    <div class="panel">
       <label for="key">Admin açarı</label>
-      <input id="key" type="password" required>
-      <label for="days">Müddət (gün)</label>
-      <input id="days" type="number" min="1" max="366" value="30" required>
-      <button class="primary">Kod yarat</button>
+      <input id="key" type="password">
+      <div class="row"><input id="search" placeholder="Ad və ya dost kodu"><button id="load" class="primary">Yenilə</button></div>
+      <div id="summary"></div>
+      <h3>Otaqlar</h3>
+      <div id="rooms"></div>
+      <h3>Oyunçular</h3>
+      <div id="users"></div>
+      <h3>Abunə kodu</h3>
+      <div class="row"><input id="days" type="number" min="1" max="366" value="30"><button id="make">Kod yarat</button></div>
       <input id="out" readonly placeholder="Kod burada görünəcək">
-    </form>
+    </div>
   </main>
   <script src="admin.js"></script>
 </body>

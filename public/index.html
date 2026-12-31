@@ -12,46 +12,48 @@
   <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="fog"></div><div class="city"></div><div class="windows"></div></div>
   <header>
     <div class="logo">MAFİYA <span>ONLAYN</span></div>
-    <div class="tools">
-      <button id="soundBtn" class="ghost small" title="Səs">🔊</button>
-      <button id="leaveBtn" class="ghost small hidden">Otaqdan çıx</button>
-    </div>
+    <nav class="tools">
+      <button class="ghost small" data-panel="profile"><span>👤</span><b data-i18n="ui.profile"></b></button>
+      <button class="ghost small" data-panel="leaders"><span>🏆</span><b data-i18n="ui.leaders"></b></button>
+      <button class="ghost small" data-panel="friends"><span>🤝</span><b data-i18n="ui.friends"></b><i id="reqBadge" class="hidden"></i></button>
+      <button class="ghost small" data-panel="settings"><span>⚙️</span><b data-i18n="ui.settings"></b></button>
+      <button id="leaveBtn" class="ghost small hidden" data-i18n="ui.leave"></button>
+    </nav>
   </header>
-  <div id="offline" class="offline hidden">Serverlə əlaqə kəsildi. Yenidən qoşulur…</div>
+  <div id="offline" class="offline hidden" data-i18n="ui.offline"></div>
 
   <main id="home" class="home">
-    <h1>Şəhər yatır.<br><em>Mafiya oyanır.</em></h1>
-    <p class="muted tagline">5–12 oyunçu · Gizli rollar · Canlı müzakirə</p>
+    <h1><span data-i18n="hero1"></span><br><em data-i18n="hero2"></em></h1>
+    <p class="muted tagline" data-i18n="tagline"></p>
     <div class="panel">
-      <label for="name">Adınız</label>
-      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Məs: Nigar">
+      <label for="name" data-i18n="ui.name"></label>
+      <input id="name" maxlength="16" autocomplete="nickname" data-i18n-ph="ui.namePh">
       <div id="subBox" class="hidden">
-        <label for="license">Abunə kodu (yalnız otaq yaradan üçün)</label>
+        <label for="license" data-i18n="ui.license"></label>
         <input id="license" autocomplete="off" placeholder="MF-…">
         <div id="subContact" class="muted"></div>
       </div>
-      <button id="createBtn" class="primary">Otaq yarat</button>
-      <div class="divider">və ya koda qoşul</div>
+      <button id="createBtn" class="primary" data-i18n="ui.create"></button>
+      <div class="divider" data-i18n="ui.orJoin"></div>
       <div class="row">
-        <input id="code" inputmode="numeric" maxlength="6" placeholder="6 rəqəmli kod">
-        <button id="joinBtn">Qoşul</button>
+        <input id="code" inputmode="numeric" maxlength="6" data-i18n-ph="ui.codePh">
+        <button id="joinBtn" data-i18n="ui.join"></button>
+        <button id="watchBtn" class="ghost" data-i18n="ui.watch"></button>
       </div>
-      <button id="resumeBtn" class="ghost hidden">Əvvəlki oyuna qayıt</button>
+      <button id="resumeBtn" class="ghost hidden" data-i18n="ui.resume"></button>
     </div>
   </main>
 
   <main id="game" class="game hidden">
     <section class="topbar panel">
       <div>
-        <div class="muted">Otaq kodu</div>
-        <div class="code"><span id="roomCode"></span><button id="copyCode" class="small">Kodu kopyala</button><button id="copyLink" class="small ghost">Link</button></div>
+        <div class="muted" data-i18n="ui.roomCode"></div>
+        <div class="code"><span id="roomCode"></span><button id="copyCode" class="small" data-i18n="ui.copyCode"></button><button id="copyLink" class="small ghost" data-i18n="ui.copyLink"></button></div>
       </div>
       <div class="phasebox"><div id="phaseName"></div><div id="timer"></div></div>
       <div class="timebar"><i id="timebar"></i></div>
     </section>
-
     <div id="announce" class="announce hidden"></div>
-
     <div class="columns">
       <div class="col-main">
         <section id="roleCard" class="role hidden"></section>
@@ -62,21 +64,27 @@
       </div>
       <aside class="col-side">
         <section class="panel">
-          <h3>Söhbət</h3>
-          <div id="chatLog" class="log"></div>
+          <h3 data-i18n="ui.chat"></h3>
+          <div id="tabs" class="tabs"></div>
+          <div id="chatLog" class="log chat"></div>
+          <div id="emojiBar" class="emojibar hidden"></div>
           <form id="chatForm" class="row">
-            <input id="chatInput" maxlength="200" autocomplete="off" placeholder="Mesaj yazın…">
+            <button type="button" id="emojiBtn" class="ghost">🙂</button>
+            <input id="chatInput" maxlength="200" autocomplete="off">
             <button>➤</button>
           </form>
         </section>
+        <section id="specBox" class="panel hidden"></section>
         <section class="panel">
-          <h3>Oyun tarixçəsi</h3>
+          <h3 data-i18n="ui.history"></h3>
           <div id="history" class="log"></div>
           <div id="matches"></div>
         </section>
       </aside>
     </div>
   </main>
+
+  <div id="modal" class="modal hidden"><div class="modal-box panel"><button id="modalClose" class="ghost small close">✕</button><div id="modalBody"></div></div></div>
 
   <div id="win" class="win hidden">
     <div class="confetti" id="confetti"></div>
@@ -85,25 +93,27 @@
       <h2 id="winTitle"></h2>
       <p id="winSub"></p>
       <ul id="winRoles"></ul>
+      <div id="winTour"></div>
       <div id="winLog" class="muted"></div>
       <div class="row center">
-        <button id="restartBtn" class="primary">Yenidən oyna</button>
-        <button id="closeWin" class="ghost">Bağla</button>
+        <button id="restartBtn" class="primary" data-i18n="ui.again"></button>
+        <button id="closeWin" class="ghost" data-i18n="ui.close"></button>
       </div>
     </div>
   </div>
 
+  <div id="verdict" class="verdict hidden"></div>
   <div id="reveal" class="reveal hidden">
     <div class="card3d">
       <div class="face back"><span>M</span></div>
-      <div class="face front"><div id="revealIcon"></div><div class="muted">Sizin rolunuz</div><h2 id="revealName"></h2><p id="revealText"></p><small>Bağlamaq üçün toxunun</small></div>
+      <div class="face front"><div id="revealIcon"></div><div class="muted" data-i18n="role.yours"></div><h2 id="revealName"></h2><p id="revealText"></p><small data-i18n="role.tapClose"></small></div>
     </div>
   </div>
-
   <div id="flash" class="flash" aria-hidden="true"></div>
   <div id="toast" class="toast" role="status"></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="i18n.js"></script>
   <script src="assets.js"></script>
   <script src="app.js"></script>
 </body>

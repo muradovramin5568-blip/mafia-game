@@ -227,3 +227,60 @@ input:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px rg
   .players.table .status { display: none; }
   .felt-icon { font-size: 2rem; }
 }
+
+/* ===== Platforma: menyu, pəncərələr, çat ===== */
+header { gap: 8px; flex-wrap: wrap; }
+nav.tools { flex-wrap: wrap; justify-content: flex-end; }
+nav.tools button { display: flex; align-items: center; gap: 6px; }
+nav.tools b { font-weight: 600; }
+#reqBadge { font-style: normal; background: var(--red2); border-radius: 99px; padding: 0 6px; font-size: .72rem; }
+select { font: inherit; font-size: 16px; background: #150d10; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; max-width: 100%; }
+input[type=range] { padding: 0; accent-color: var(--red2); max-width: 220px; }
+.rule { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.rules { width: 100%; max-width: 380px; text-align: left; font-size: .9rem; }
+.rules summary { cursor: pointer; text-align: center; color: var(--gold); padding: 6px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs:empty { display: none; }
+.tab { padding: 5px 12px; font-size: .8rem; }
+.tab.on { background: var(--red); border-color: transparent; }
+.log.chat { max-height: 300px; min-height: 130px; }
+.msg { display: flex; gap: 8px; align-items: flex-start; }
+.msg .head { display: flex; gap: 8px; align-items: baseline; }
+.msg time { font-size: .7rem; color: var(--muted); }
+.sys { text-align: center; font-size: .75rem; color: var(--gold); opacity: .8; margin: 6px 0; }
+.avatar.mini { width: 30px; height: 30px; padding: 2px; flex-shrink: 0; }
+.emojibar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.emojibar .emoji { font-size: 1.1rem; padding: 4px 7px; }
+#emojiBtn { padding: 8px 11px; }
+.modal { position: fixed; inset: 0; z-index: 17; background: #050306d9; display: flex; padding: 14px; overflow: auto; }
+.modal-box { margin: auto; width: 100%; max-width: 480px; position: relative; animation: rise .3s ease; background: rgba(24,15,19,.97); }
+#modalBody { display: flex; flex-direction: column; gap: 10px; }
+.close { position: absolute; right: 12px; top: 12px; }
+.line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.leader.mine { color: var(--gold); }
+.fcode { letter-spacing: .15em; color: var(--gold); }
+.prof-head { display: flex; gap: 12px; align-items: center; }
+.prof-head .avatar { flex-shrink: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.stat { display: flex; flex-direction: column; align-items: center; padding: 10px 4px; border: 1px solid var(--line); border-radius: 14px; text-align: center; }
+.stat b { font-size: 1.15rem; color: var(--gold); }
+.picker { max-width: none; }
+.status.good { color: #7fdc9a; }
+.kick { position: absolute; top: 3px; right: 3px; padding: 0 6px; font-size: .7rem; border-radius: 8px; z-index: 3; }
+.tour { margin-top: 10px; }
+#winTour { margin-bottom: 10px; }
+.verdict { position: fixed; inset: 0; z-index: 16; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; background: #060304ee; animation: rise .4s ease; cursor: pointer; }
+.gavel { font-size: 4.5rem; animation: hit .7s cubic-bezier(.2,1.8,.4,1); }
+.verdict h2 { color: var(--gold); font-size: 1.7rem; max-width: 520px; }
+.big-icon { font-size: 4rem; animation: zoom .8s .3s both; }
+@keyframes hit { from { transform: rotate(-60deg) scale(2); opacity: 0; } }
+.players.table { --edge: 92px; height: 700px; }
+.players.table .tag { font-size: .65rem; padding: 1px 5px; }
+@media (max-width: 800px) {
+  .players.table { --edge: 74px; height: 580px; }
+  nav.tools b { display: none; }
+  .logo { font-size: 1rem; }
+  .row #joinBtn, .row #watchBtn { padding: 11px 10px; }
+}

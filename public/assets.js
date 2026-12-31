@@ -25,26 +25,48 @@ function avatarSVG(i) {
 
 const Sound = (() => {
   let ctx = null;
-  let muted = false;
-  try { muted = localStorage.getItem('muted') === '1'; } catch {}
+  let musicGain = null;
+  let mood = 'night';
+  let timer = null;
+  const vol = { sfx: 1, music: 0.3 };
+  try { Object.assign(vol, JSON.parse(localStorage.getItem('volume')) || {}); } catch {}
+
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    ctx ??= new AC();
+    if (!ctx) {
+      ctx = new AC();
+      musicGain = ctx.createGain();
+      musicGain.gain.value = vol.music;
+      musicGain.connect(ctx.destination);
+    }
     if (ctx.state === 'suspended') ctx.resume();
+    if (!timer) { timer = setInterval(bar, 4000); bar(); }
   }
-  function tone(freq, start, dur, type = 'sine', vol = 0.15) {
+  function tone(freq, start, dur, type = 'sine', level = 0.15, out = null) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     const t = ctx.currentTime + start;
     o.type = type;
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * (out ? 1 : vol.sfx)), t + (out ? 0.8 : 0.03));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(out || ctx.destination);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+  // Sintez edilən fon musiqisi: gecə tutqun, gündüz daha işıqlı akkordlar
+  const CHORDS = {
+    night: [[110, 130.8, 164.8], [87.3, 110, 130.8], [98, 116.5, 146.8], [82.4, 103.8, 123.5]],
+    day: [[130.8, 164.8, 196], [146.8, 174.6, 220], [110, 138.6, 164.8], [98, 123.5, 146.8]],
+  };
+  let step = 0;
+  function bar() {
+    if (!ctx || ctx.state !== 'running' || !vol.music || document.hidden) return;
+    const chord = CHORDS[mood][step++ % 4];
+    chord.forEach((f) => tone(f, 0, 4.5, 'sine', 0.09, musicGain));
+    tone(chord[2] * 2, 2, 1.8, 'triangle', 0.03, musicGain);
   }
   const effects = {
     join: () => { tone(520, 0, 0.15); tone(780, 0.1, 0.2); },
@@ -58,8 +80,13 @@ const Sound = (() => {
   };
   return {
     unlock,
-    play(name) { if (!muted && ctx && ctx.state === 'running') effects[name]?.(); },
-    toggle() { muted = !muted; try { localStorage.setItem('muted', muted ? '1' : '0'); } catch {} return muted; },
-    get muted() { return muted; },
+    vol,
+    play(name) { if (vol.sfx && ctx && ctx.state === 'running') effects[name]?.(); },
+    mood(m) { mood = m; },
+    set(kind, value) {
+      vol[kind] = value;
+      if (kind === 'music' && musicGain) musicGain.gain.value = value;
+      try { localStorage.setItem('volume', JSON.stringify(vol)); } catch {}
+    },
   };
 })();
