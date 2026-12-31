@@ -1,0 +1,65 @@
+'use strict';
+// Avatarlar (SVG) və səs effektləri (WebAudio) — xarici fayl tələb olunmur.
+const PALETTE = ['#a4161a', '#b08d35', '#3d5a80', '#2f6f4e', '#6d3b8c', '#8a4b2a', '#33696f', '#8c2f52'];
+
+function avatarSVG(i) {
+  const bg = PALETTE[i % 8];
+  const skin = ['#f1c7a3', '#d9a07a', '#a9714b', '#f5d5bb'][(i * 3) % 4];
+  const hats = [
+    '<path d="M14 25h36l-2-4h-5l-3-12q-8-4-16 0l-3 12h-5z" fill="#151012"/><path d="M21 20h22v3H21z" fill="#d4af37"/>',
+    '<path d="M18 26q0-18 14-18t14 18l-5-6q-9 3-18-1z" fill="#2b1a10"/>',
+    '<path d="M16 22q4-14 20-12 12 2 12 13l4 2H16z" fill="#20242c"/>',
+    '<path d="M19 30q-5-22 13-22t13 22q-3-14-13-14t-13 14z" fill="#3a1f12"/><circle cx="32" cy="8" r="6" fill="#3a1f12"/>',
+  ];
+  const extra = [
+    '<path d="M24 39q8-5 16 0-8 2-16 0z" fill="#1c1210"/>',
+    '<g fill="#0d0b0c"><rect x="22" y="27" width="9" height="6" rx="2"/><rect x="33" y="27" width="9" height="6" rx="2"/><path d="M30 29h4v1h-4z"/></g>',
+    '<g fill="none" stroke="#d4af37" stroke-width="1.5"><circle cx="37" cy="30" r="5"/><path d="M41 34l3 12"/></g>',
+    '',
+  ];
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="${bg}"/>
+    <path d="M10 58q4-15 22-15t22 15q-9 6-22 6t-22-6z" fill="#161114"/><path d="M27 44l5 14 5-14z" fill="#eee"/><path d="M30.5 46h3l1.5 10-3 4-3-4z" fill="#b3131b"/>
+    <ellipse cx="32" cy="31" rx="12" ry="14" fill="${skin}"/><circle cx="27" cy="30" r="1.6" fill="#201416"/><circle cx="37" cy="30" r="1.6" fill="#201416"/>
+    <path d="M28 40q4 2 8 0" stroke="#7a3b33" stroke-width="1.5" fill="none"/>${hats[i % 4]}${extra[(i + Math.floor(i / 4)) % 4]}</svg>`;
+}
+
+const Sound = (() => {
+  let ctx = null;
+  let muted = false;
+  try { muted = localStorage.getItem('muted') === '1'; } catch {}
+  function unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx ??= new AC();
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  function tone(freq, start, dur, type = 'sine', vol = 0.15) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const t = ctx.currentTime + start;
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+  const effects = {
+    join: () => { tone(520, 0, 0.15); tone(780, 0.1, 0.2); },
+    click: () => tone(300, 0, 0.08, 'triangle', 0.1),
+    night: () => [196, 155, 130].forEach((f, i) => tone(f, i * 0.35, 1.2, 'sine', 0.2)),
+    day: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle')),
+    vote: () => { tone(220, 0, 0.2, 'square', 0.08); tone(220, 0.25, 0.2, 'square', 0.08); },
+    death: () => { tone(90, 0, 1.1, 'sawtooth', 0.25); tone(65, 0.2, 1.4, 'sawtooth', 0.2); },
+    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.16, 0.45, 'triangle', 0.18)),
+    message: () => tone(900, 0, 0.07, 'sine', 0.05),
+  };
+  return {
+    unlock,
+    play(name) { if (!muted && ctx && ctx.state === 'running') effects[name]?.(); },
+    toggle() { muted = !muted; try { localStorage.setItem('muted', muted ? '1' : '0'); } catch {} return muted; },
+    get muted() { return muted; },
+  };
+})();

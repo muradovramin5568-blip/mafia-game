@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0708">
+  <title>Mafiya Onlayn</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3131b'/%3E%3Cpath d='M5 20h22l-4-3-2-8H11L9 17z' fill='%23d4af37'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-sky="night">
+  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="city"></div></div>
+  <header>
+    <div class="logo">MAFİYA <span>ONLAYN</span></div>
+    <div class="tools">
+      <button id="soundBtn" class="ghost small" title="Səs">🔊</button>
+      <button id="leaveBtn" class="ghost small hidden">Otaqdan çıx</button>
+    </div>
+  </header>
+  <div id="offline" class="offline hidden">Serverlə əlaqə kəsildi. Yenidən qoşulur…</div>
+
+  <main id="home" class="home">
+    <h1>Şəhər yatır.<br><em>Mafiya oyanır.</em></h1>
+    <p class="muted">5 oyunçu · 1 Mafiya · 1 Komissar · 1 Həkim · 2 Sakin</p>
+    <div class="panel">
+      <label for="name">Adınız</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Məs: Nigar">
+      <button id="createBtn" class="primary">Otaq yarat</button>
+      <div class="divider">və ya koda qoşul</div>
+      <div class="row">
+        <input id="code" inputmode="numeric" maxlength="6" placeholder="6 rəqəmli kod">
+        <button id="joinBtn">Qoşul</button>
+      </div>
+      <button id="resumeBtn" class="ghost hidden">Əvvəlki oyuna qayıt</button>
+    </div>
+  </main>
+
+  <main id="game" class="game hidden">
+    <section class="topbar panel">
+      <div>
+        <div class="muted">Otaq kodu</div>
+        <div class="code"><span id="roomCode"></span><button id="copyCode" class="small">Kodu kopyala</button><button id="copyLink" class="small ghost">Link</button></div>
+      </div>
+      <div class="phasebox"><div id="phaseName"></div><div id="timer"></div></div>
+    </section>
+
+    <div id="announce" class="announce hidden"></div>
+
+    <div class="columns">
+      <div class="col-main">
+        <section id="roleCard" class="role hidden"></section>
+        <section id="prompt" class="panel prompt"></section>
+        <section id="players" class="players"></section>
+        <section id="voteResult" class="panel hidden"></section>
+      </div>
+      <aside class="col-side">
+        <section class="panel">
+          <h3>Söhbət</h3>
+          <div id="chatLog" class="log"></div>
+          <form id="chatForm" class="row">
+            <input id="chatInput" maxlength="200" autocomplete="off" placeholder="Mesaj yazın…">
+            <button>➤</button>
+          </form>
+        </section>
+        <section class="panel">
+          <h3>Oyun tarixçəsi</h3>
+          <div id="history" class="log"></div>
+          <div id="matches"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div id="win" class="win hidden">
+    <div class="confetti" id="confetti"></div>
+    <div class="win-box">
+      <div class="trophy">🏆</div>
+      <h2 id="winTitle"></h2>
+      <p id="winSub"></p>
+      <ul id="winRoles"></ul>
+      <div id="winLog" class="muted"></div>
+      <div class="row center">
+        <button id="restartBtn" class="primary">Yenidən oyna</button>
+        <button id="closeWin" class="ghost">Bağla</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="flash" class="flash" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="assets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
