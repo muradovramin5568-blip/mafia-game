@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-sky="night">
-  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="city"></div></div>
+  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="fog"></div><div class="city"></div><div class="windows"></div></div>
   <header>
     <div class="logo">MAFİYA <span>ONLAYN</span></div>
     <div class="tools">
@@ -47,6 +47,7 @@
         <div class="code"><span id="roomCode"></span><button id="copyCode" class="small">Kodu kopyala</button><button id="copyLink" class="small ghost">Link</button></div>
       </div>
       <div class="phasebox"><div id="phaseName"></div><div id="timer"></div></div>
+      <div class="timebar"><i id="timebar"></i></div>
     </section>
 
     <div id="announce" class="announce hidden"></div>
@@ -55,6 +56,7 @@
       <div class="col-main">
         <section id="roleCard" class="role hidden"></section>
         <section id="prompt" class="panel prompt"></section>
+        <div id="reactions" class="reactions hidden"></div>
         <section id="players" class="players"></section>
         <section id="voteResult" class="panel hidden"></section>
       </div>
@@ -88,6 +90,13 @@
         <button id="restartBtn" class="primary">Yenidən oyna</button>
         <button id="closeWin" class="ghost">Bağla</button>
       </div>
+    </div>
+  </div>
+
+  <div id="reveal" class="reveal hidden">
+    <div class="card3d">
+      <div class="face back"><span>M</span></div>
+      <div class="face front"><div id="revealIcon"></div><div class="muted">Sizin rolunuz</div><h2 id="revealName"></h2><p id="revealText"></p><small>Bağlamaq üçün toxunun</small></div>
     </div>
   </div>
 

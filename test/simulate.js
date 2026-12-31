@@ -38,8 +38,18 @@ const times = { nightMin: 50, night: 3000, day: 3000, vote: 3000, lobbyGrace: 20
   assert.ok((await cs[5].emit('join', { name: 'Altıncı', code: created.code })).ok, '6-cı oyunçu qəbul edilməlidir');
   assert.ok((await cs[5].emit('leave')).ok);
   assert.equal((await cs[1].emit('start')).ok, false, 'yalnız sahib başlada bilər');
+  const mineAvatar = host.state.players[0].avatar;
+  assert.equal((await cs[1].emit('avatar', { avatar: mineAvatar })).ok, false, 'tutulmuş avatar');
+  assert.equal((await cs[1].emit('avatar', { avatar: 99 })).ok, false);
+  let got = null;
+  cs[2].socket.on('reaction', (r) => { got = r; });
+  assert.ok((await cs[1].emit('react', { emoji: '👏' })).ok);
+  assert.equal((await cs[1].emit('react', { emoji: '<img>' })).ok, false);
+  await sleep(100);
+  assert.equal(got.emoji, '👏');
   assert.ok((await host.emit('start')).ok);
   await sleep(100);
+  assert.equal((await host.emit('react', { emoji: '👀' })).ok, false, 'gecə reaksiya olmaz');
   const players = cs.slice(0, 5);
 
   const roles = players.map((c) => c.state.me.role);

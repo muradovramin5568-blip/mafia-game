@@ -151,6 +151,13 @@ function createServer({
       const clean = String(text ?? '').replace(/[\p{Cc}]/gu, ' ').trim().slice(0, 200);
       if (clean) room.say(me, clean);
     });
+    on('avatar', ({ avatar }) => room.setAvatar(me, avatar));
+    on('react', ({ emoji }) => {
+      room.react(me, emoji);
+      for (const p of room.players) {
+        if (p.socketId) io.to(p.socketId).emit('reaction', { id: me.id, emoji });
+      }
+    });
     on('leave', () => {
       const r = room;
       r.leave(me);

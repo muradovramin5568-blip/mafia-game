@@ -67,3 +67,8 @@ Render → xidmət → **Environment** bölməsində əlavə edin:
 Otağı yalnız kodu olan yaradır, qoşulanlar pulsuzdur. Bir kodla eyni anda bir otaq açılır.
 Tək kodu vaxtından əvvəl ləğv etmək olmur; `SUB_SECRET` dəyişsəniz bütün kodlar ləğv olur.
 Ödəniş bu rejimdə avtomatik deyil.
+
+## İnterfeys
+- Dairəvi masa (telefonda 9 və daha çox oyunçuda şəbəkə görünüşü).
+- Gözləmə otağında avatar seçimi.
+- Reaksiyalar: gündüz, səsvermə, gözləmə və nəticə zamanı (gecə söndürülür).

@@ -15,6 +15,8 @@ let prev = null;
 let endsAt = null;
 let roleHidden = false;
 let winClosed = false;
+let phaseTotal = 0;
+let revealTimer;
 
 // Sessiya: hər tab ayrıca (sessionStorage), tab bağlanarsa bərpa üçün localStorage
 const store = {
@@ -54,6 +56,7 @@ function enter(res) {
 
 function goHome() {
   state = prev = null;
+  closeReveal();
   $('home').classList.remove('hidden');
   $('game').classList.add('hidden');
   $('win').classList.add('hidden');
@@ -77,6 +80,7 @@ socket.on('state', (s) => {
   prev = state;
   state = s;
   endsAt = s.timeLeft === null ? null : Date.now() + s.timeLeft;
+  if (!prev || prev.phase !== s.phase || prev.round !== s.round) phaseTotal = s.timeLeft || 0;
   effects();
   render();
 });
@@ -84,7 +88,7 @@ socket.on('state', (s) => {
 function effects() {
   const s = state;
   if (!prev) return;
-  if (!prev.me.role && s.me.role) roleHidden = false;
+  if (!prev.me.role && s.me.role) { roleHidden = false; setTimeout(showReveal, 1900); }
   if (s.phase === 'lobby' && s.players.length > prev.players.length) Sound.play('join');
   const died = s.players.some((p) => !p.alive && prev.players.find((x) => x.id === p.id)?.alive);
   if (died) Sound.play('death');
@@ -97,6 +101,20 @@ function effects() {
     Sound.play('message');
   }
 }
+
+// Oyun başlayanda rol kartı çevrilərək açılır
+function showReveal() {
+  if (!state?.me.role) return;
+  const r = ROLES[state.me.role];
+  $('revealIcon').textContent = r.icon;
+  $('revealName').textContent = r.name;
+  $('revealText').textContent = r.text;
+  $('reveal').dataset.role = state.me.role;
+  $('reveal').classList.remove('hidden');
+  clearTimeout(revealTimer);
+  revealTimer = setTimeout(closeReveal, 6000);
+}
+function closeReveal() { clearTimeout(revealTimer); $('reveal').classList.add('hidden'); }
 
 function flash(text) {
   const f = $('flash');
@@ -126,6 +144,7 @@ function render() {
   renderRole();
   renderPrompt(isHost);
   renderPlayers();
+  renderReactions();
   renderVoteResult();
   renderChat();
   renderHistory();
@@ -176,7 +195,7 @@ function renderPrompt(isHost) {
     const total = Math.max(s.min, n);
     const chips = el('div', 'chips');
     for (const t of [`🔪 ${s.mafiaTotal} Mafiya`, '🕵️ 1 Komissar', '💉 1 Həkim', `🏙️ ${total - s.mafiaTotal - 2} Sakin`]) chips.append(el('span', 'chip', t));
-    items.push(chips);
+    items.push(chips, el('div', 'muted', 'Avatarınızı seçin:'), avatarPicker());
     if (isHost) {
       const b = button('Oyunu başlat', 'primary', () => send('start'));
       b.disabled = !(n >= s.min && online === n);
@@ -219,14 +238,82 @@ function renderPrompt(isHost) {
   box.replaceChildren(...items);
 }
 
+const EMOJIS = ['😂', '🤔', '👀', '😱', '👏', '🔪'];
+function renderReactions() {
+  const s = state;
+  const can = s.phase !== 'night' && (s.me.alive || s.phase === 'ended');
+  $('reactions').classList.toggle('hidden', !can);
+  if ($('reactions').childElementCount) return;
+  for (const emoji of EMOJIS) {
+    const b = el('button', 'emoji', emoji);
+    b.onclick = () => send('react', { emoji });
+    $('reactions').append(b);
+  }
+}
+
+socket.on('reaction', ({ id, emoji }) => {
+  const card = document.querySelector(`.player[data-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  const fly = el('div', 'fly', emoji);
+  fly.style.left = `${box.left + box.width / 2}px`;
+  fly.style.top = `${box.top + 20}px`;
+  document.body.append(fly);
+  Sound.play('message');
+  setTimeout(() => fly.remove(), 1800);
+});
+
+// Geniş ekranda həmişə, telefonda 8 nəfərə qədər dairəvi masa; çoxdursa şəbəkə
+function seatAtTable(cards) {
+  const box = $('players');
+  const wide = box.clientWidth >= 640;
+  const table = wide || cards.length <= 8;
+  box.classList.toggle('table', table);
+  if (!table) return cards;
+  const mine = Math.max(0, state.players.findIndex((p) => p.id === state.me.id));
+  cards.forEach((card, i) => {
+    const angle = Math.PI / 2 + (2 * Math.PI * (i - mine)) / cards.length; // siz həmişə aşağıdasınız
+    card.style.left = `calc(50% + ${Math.cos(angle).toFixed(4)} * (50% - var(--seat) / 2))`;
+    card.style.top = `calc(50% + ${Math.sin(angle).toFixed(4)} * (50% - 80px))`;
+  });
+  const center = el('div', 'felt');
+  const alive = state.players.filter((p) => p.alive).length;
+  center.append(
+    el('div', 'felt-icon', { lobby: '🎩', night: '🌙', day: '☀️', vote: '🗳️', ended: '🏆' }[state.phase]),
+    el('div', 'muted', state.phase === 'lobby' ? `${state.players.length}/${state.max}` : `Sağ: ${alive}`),
+  );
+  return [center, ...cards];
+}
+window.addEventListener('resize', () => { if (state) renderPlayers(); });
+
+function avatarPicker() {
+  const s = state;
+  const wrap = el('div', 'picker');
+  const taken = new Set(s.players.filter((p) => p.id !== s.me.id).map((p) => p.avatar));
+  const current = s.players.find((p) => p.id === s.me.id).avatar;
+  for (let i = 0; i < s.max; i++) {
+    const b = el('button', `pick${i === current ? ' on' : ''}`);
+    b.innerHTML = avatarSVG(i);
+    b.setAttribute('aria-label', `Avatar ${i + 1}`);
+    b.disabled = taken.has(i);
+    b.onclick = () => send('avatar', { avatar: i });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
 function renderPlayers() {
   const s = state;
   const me = s.me;
   const cards = s.players.map((p) => {
     const card = el('div', `player${p.alive ? '' : ' dead'}${p.id === me.id ? ' me' : ''}`);
+    card.dataset.id = p.id;
+    const before = prev?.players.find((x) => x.id === p.id);
+    if (!before) card.classList.add('enter');
     const av = el('div', 'avatar');
     av.innerHTML = avatarSVG(p.avatar); // yalnız server tərəfindən verilən rəqəmdən qurulur
     av.append(el('span', `dot ${p.connected ? 'on' : 'off'}`));
+    if (!p.alive) card.append(el('div', `stamp${before?.alive ? ' new' : ''}`, p.left ? 'ÇIXDI' : 'ÖLDÜ'));
     card.append(av, el('div', 'pname', p.name + (p.id === s.hostId ? ' 👑' : '')));
     card.append(el('div', 'status', p.left ? 'Oyundan çıxıb' : p.connected ? (p.id === me.id ? 'Siz' : 'Onlayn') : 'Bağlantı kəsilib'));
     if (p.role && (!p.alive || s.phase === 'ended' || (p.id === me.id && !roleHidden))) card.append(el('div', 'tag', ROLES[p.role].name));
@@ -254,7 +341,7 @@ function renderPlayers() {
     card.append(el('div', 'avatar', '?'), el('div', 'pname', 'Boş yer'));
     cards.push(card);
   }
-  $('players').replaceChildren(...cards);
+  $('players').replaceChildren(...seatAtTable(cards));
 }
 
 function renderVoteResult() {
@@ -322,6 +409,8 @@ function renderWin(isHost) {
 }
 
 function tick() {
+  const left = state && endsAt !== null && phaseTotal ? Math.max(0, (endsAt - Date.now()) / phaseTotal) : 0;
+  $('timebar').style.width = `${Math.min(1, left) * 100}%`;
   if (!state || endsAt === null) { $('timer').textContent = ''; return; }
   const sec = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
   $('timer').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -367,6 +456,7 @@ $('resumeBtn').onclick = () => {
   const s = store.get('localStorage');
   if (s) send('resume', s, (res) => { if (res.ok) store.set(s); else { store.clear(); goHome(); } });
 };
+$('reveal').onclick = closeReveal;
 $('roleCard').onclick = () => { roleHidden = !roleHidden; renderRole(); renderPlayers(); };
 $('copyCode').onclick = () => copy(state.code, 'Kod kopyalandı!');
 $('copyLink').onclick = () => copy(`${location.origin}/?otaq=${state.code}`, 'Dəvət linki kopyalandı!');

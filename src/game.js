@@ -16,6 +16,8 @@ const DEFAULT_TIMES = { nightMin: 8000, night: 60000, day: 180000, vote: 60000, 
 // Azərbaycan dilində sıra şəkilçisi: 1-ci, 3-cü, 6-cı, 9-cu
 const ord = (n) => `${n}-${n % 10 === 0 ? 'cu' : ['', 'ci', 'ci', 'cü', 'cü', 'ci', 'cı', 'ci', 'ci', 'cu'][n % 10]}`;
 
+const REACTIONS = ['😂', '🤔', '👀', '😱', '👏', '🔪'];
+
 class GameError extends Error {}
 const fail = (msg) => { throw new GameError(msg); };
 
@@ -83,6 +85,22 @@ class Room {
     if (!this.hostId) this.hostId = p.id;
     this.log(`${p.name} otağa qoşuldu.`);
     return p;
+  }
+
+  setAvatar(p, i) {
+    if (this.phase !== 'lobby') fail('Avatar yalnız oyundan əvvəl dəyişdirilir.');
+    if (!Number.isInteger(i) || i < 0 || i >= MAX) fail('Yanlış avatar.');
+    if (this.players.some((x) => x !== p && x.avatar === i)) fail('Bu avatar artıq seçilib.');
+    p.avatar = i;
+  }
+
+  // Reaksiyalar yaddaşda saxlanmır. Gecə qadağandır ki, rol barədə işarə verilməsin.
+  react(p, emoji) {
+    if (!REACTIONS.includes(emoji)) fail('Yanlış reaksiya.');
+    if (this.phase === 'night' || (!p.alive && this.phase !== 'ended')) fail('Hazırda reaksiya göndərmək olmaz.');
+    const now = Date.now();
+    if (now - (p.lastReaction || 0) < 800) fail('Bir az gözləyin.');
+    p.lastReaction = now;
   }
 
   connect(p, socketId) {
@@ -395,4 +413,4 @@ class Room {
   }
 }
 
-module.exports = { Room, GameError, MIN, MAX, rolesFor };
+module.exports = { Room, GameError, MIN, MAX, rolesFor, REACTIONS };
