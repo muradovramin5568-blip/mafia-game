@@ -1,131 +1,69 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="az">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0708">
-  <title>Mafiya Onlayn</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3131b'/%3E%3Cpath d='M5 20h22l-4-3-2-8H11L9 17z' fill='%23d4af37'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body data-sky="night">
-  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="fog"></div><canvas id="weather"></canvas><div class="city"></div><div class="windows"></div></div>
-  <header>
-    <div class="logo">MAFİYA <span>ONLAYN</span></div>
-    <nav class="tools">
-      <button class="ghost small" data-panel="profile"><span>👤</span><b data-i18n="ui.profile"></b></button>
-      <button class="ghost small" data-panel="leaders"><span>🏆</span><b data-i18n="ui.leaders"></b></button>
-      <button class="ghost small" data-panel="friends"><span>🤝</span><b data-i18n="ui.friends"></b><i id="reqBadge" class="hidden"></i></button>
-      <button class="ghost small" data-panel="family"><span>👨‍👩‍👧</span><b data-i18n="ui.family"></b></button>
-      <button class="ghost small" data-panel="settings"><span>⚙️</span><b data-i18n="ui.settings"></b></button>
-      <button id="leaveBtn" class="ghost small hidden" data-i18n="ui.leave"></button>
-    </nav>
-  </header>
-  <div id="offline" class="offline hidden" data-i18n="ui.offline"></div>
-
-  <main id="home" class="home">
-    <h1><span data-i18n="hero1"></span><br><em data-i18n="hero2"></em></h1>
-    <p class="muted tagline" data-i18n="tagline"></p>
-    <div class="panel">
-      <label for="name" data-i18n="ui.name"></label>
-      <input id="name" maxlength="16" autocomplete="nickname" data-i18n-ph="ui.namePh">
-      <div id="subBox" class="hidden">
-        <label for="license" data-i18n="ui.license"></label>
-        <input id="license" autocomplete="off" placeholder="MF-…">
-        <div id="subContact" class="muted"></div>
-      </div>
-      <button id="createBtn" class="primary" data-i18n="ui.create"></button>
-      <div class="divider" data-i18n="ui.orJoin"></div>
-      <div class="row">
-        <input id="code" inputmode="numeric" maxlength="6" data-i18n-ph="ui.codePh">
-        <button id="joinBtn" data-i18n="ui.join"></button>
-        <button id="watchBtn" class="ghost" data-i18n="ui.watch"></button>
-      </div>
-      <button id="resumeBtn" class="ghost hidden" data-i18n="ui.resume"></button>
-    </div>
-  </main>
-
-  <main id="game" class="game hidden">
-    <section class="topbar panel">
-      <div>
-        <div class="muted" data-i18n="ui.roomCode"></div>
-        <div class="code"><span id="roomCode"></span><button id="copyCode" class="small" data-i18n="ui.copyCode"></button><button id="copyLink" class="small ghost" data-i18n="ui.copyLink"></button></div>
-      </div>
-      <div class="phasebox"><div id="phaseName"></div><div id="timer"></div></div>
-      <div class="timebar"><i id="timebar"></i></div>
-    </section>
-    <div id="announce" class="announce hidden"></div>
-    <div class="columns">
-      <div class="col-main">
-        <section id="roleCard" class="role hidden"></section>
-        <div id="nextTop" class="stack"></div>
-        <section id="prompt" class="panel prompt"></section>
-        <div id="voiceBar" class="voicebar hidden"></div>
-        <div id="reactions" class="reactions hidden"></div>
-        <section id="players" class="players"></section>
-        <section id="voteResult" class="panel hidden"></section>
-        <div id="nextBottom" class="stack"></div>
-      </div>
-      <aside class="col-side">
-        <section class="panel">
-          <h3 data-i18n="ui.chat"></h3>
-          <div id="tabs" class="tabs"></div>
-          <div id="chatLog" class="log chat"></div>
-          <div id="emojiBar" class="emojibar hidden"></div>
-          <form id="chatForm" class="row">
-            <button type="button" id="emojiBtn" class="ghost">🙂</button>
-            <input id="chatInput" maxlength="200" autocomplete="off">
-            <button>➤</button>
-          </form>
-        </section>
-        <section id="specBox" class="panel hidden"></section>
-        <section class="panel">
-          <h3 data-i18n="ui.history"></h3>
-          <div id="history" class="log"></div>
-          <div id="matches"></div>
-        </section>
-      </aside>
-    </div>
-  </main>
-
-  <div id="modal" class="modal hidden"><div class="modal-box panel"><button id="modalClose" class="ghost small close">✕</button><div id="modalBody"></div></div></div>
-
-  <div id="win" class="win hidden">
-    <div class="confetti" id="confetti"></div>
-    <div class="win-box">
-      <div class="trophy">🏆</div>
-      <h2 id="winTitle"></h2>
-      <p id="winSub"></p>
-      <ul id="winRoles"></ul>
-      <div id="winMemories" class="stack"></div>
-      <div id="winTour"></div>
-      <div id="winLog" class="muted"></div>
-      <div class="row center wrap">
-        <span id="winRematch"></span>
-        <button id="restartBtn" class="primary" data-i18n="ui.again"></button>
-        <button id="closeWin" class="ghost" data-i18n="ui.close"></button>
-      </div>
-    </div>
-  </div>
-
-  <div id="verdict" class="verdict hidden"></div>
-  <div id="reveal" class="reveal hidden">
-    <div class="card3d">
-      <div class="face back"><span>M</span></div>
-      <div class="face front"><div id="revealIcon"></div><div class="muted" data-i18n="role.yours"></div><h2 id="revealName"></h2><p id="revealText"></p><small data-i18n="role.tapClose"></small></div>
-    </div>
-  </div>
-  <div id="flash" class="flash" aria-hidden="true"><div id="flashArt"></div><div id="flashText"></div></div>
-  <div id="toast" class="toast" role="status"></div>
-
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="i18n.js"></script>
-  <script src="i18n-next.js"></script>
-  <script src="assets.js"></script>
-  <script src="fx.js"></script>
-  <script src="app.js"></script>
-  <script src="voice.js"></script>
-  <script src="next.js"></script>
-  <script type="module" src="table3d.js"></script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10102e">
+<title>Sözlər Meydanı — Televiziya Viktorinası</title>
+<style>
+:root{--gold:#f6cb67;--gold2:#ffecad;--ink:#10102e;--panel:#171943;--blue:#1e4d91;--cyan:#7be8ff;--muted:#aab3d7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:15px/1.45 Inter,system-ui,Segoe UI,sans-serif;background:radial-gradient(ellipse at 50% -12%,#5540a4 0,#25205f 33%,#10102e 72%);}
+button,input,select{font:inherit}button{border:1px solid #ffe2a0;border-radius:10px;padding:10px 16px;background:linear-gradient(180deg,#ffe9a7,#e6ad3d);color:#21183a;font-weight:800;cursor:pointer;box-shadow:0 4px 14px #0004;transition:transform .15s,filter .15s}button:hover{filter:brightness(1.08);transform:translateY(-1px)}button:disabled{opacity:.35;cursor:not-allowed;transform:none}input,select{border:1px solid #6866a2;border-radius:9px;padding:11px 12px;background:#101331;color:white;min-width:0}button.secondary{background:linear-gradient(#414b80,#252b5b);border-color:#747db1;color:#fff}button.danger{background:linear-gradient(#e76b72,#a62f51);border-color:#ffb1b4;color:#fff}
+#join{max-width:760px;margin:8vh auto;padding:32px 22px;text-align:center}.brand{font-weight:950;letter-spacing:.12em;color:var(--gold2);font-size:clamp(32px,7vw,68px);line-height:1;text-shadow:0 4px 0 #7b4d23,0 0 34px #f6c35d77}.sub{color:#c9c9e9;margin:15px auto 28px}.join-card{max-width:560px;margin:auto;padding:22px;border:1px solid #8172ba;border-radius:20px;background:linear-gradient(145deg,#28245fdd,#121638ee);box-shadow:0 22px 70px #0007}.join-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.join-grid input:first-child{grid-column:1/-1}.join-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:15px}.hint{color:#aab3d7;font-size:13px;margin-top:16px}
+#game{max-width:1240px;margin:auto;padding:12px 18px 35px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 4px 15px}.mini-brand{font-weight:950;letter-spacing:.1em;color:var(--gold2)}.meta{color:var(--muted);font-size:13px}.studio{position:relative;overflow:hidden;border:1px solid #7769b7;border-radius:22px;padding:18px;background:radial-gradient(ellipse at 50% 0,#5a3c9b 0,#29235f 42%,#121638 80%);box-shadow:0 18px 60px #0008,inset 0 0 60px #8a6cff20}.studio:before,.studio:after{content:"";position:absolute;top:-100px;width:180px;height:430px;background:linear-gradient(180deg,#fff8,transparent);filter:blur(30px);opacity:.22;transform:rotate(28deg);pointer-events:none}.studio:before{left:8%}.studio:after{right:8%;transform:rotate(-28deg)}.stage-head{position:relative;text-align:center;z-index:1}.eyebrow{color:var(--gold);font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:11px}.stage-head h1{font-size:clamp(22px,4vw,36px);margin:3px 0;color:#fff;text-shadow:0 2px 18px #b5a4ff}.host{max-width:850px;margin:12px auto 16px;padding:12px 18px;border:1px solid #a78be1;border-radius:12px;background:linear-gradient(90deg,#141a43dd,#322263dd,#141a43dd);text-align:center;min-height:54px;box-shadow:inset 0 0 22px #a78be122}.host-label{color:var(--gold);font-size:11px;letter-spacing:.12em;font-weight:900}.host-text{font-size:clamp(14px,2vw,18px);font-weight:650}.question{margin:0 auto 12px;text-align:center;color:#fff4cf;font-size:15px}.question b{color:var(--gold)}
+#board{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px;min-height:76px;max-width:960px;margin:0 auto 14px;padding:12px;border:2px solid var(--gold);border-radius:13px;background:linear-gradient(180deg,#07142f,#0d2451);box-shadow:0 0 24px #6ddcff33,inset 0 0 22px #0008}#board span{display:grid;place-items:center;width:clamp(27px,4.1vw,48px);height:clamp(38px,5.5vw,56px);border:1px solid #8edcff;border-radius:5px;background:linear-gradient(145deg,#2784bd,#12518b);font-size:clamp(17px,3vw,29px);font-weight:950;color:#fff;box-shadow:inset 0 2px 5px #fff4,0 3px 0 #092e60}#board span.open{background:linear-gradient(#fff9d9,#d6b969);color:#18234c;border-color:#fff1b8;animation:flip .42s ease}@keyframes flip{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+.arena{display:grid;grid-template-columns:minmax(190px,1fr) minmax(250px,340px) minmax(190px,1fr);gap:16px;align-items:center;max-width:1050px;margin:12px auto}.side-panel{border:1px solid #625e9f;border-radius:15px;padding:13px;background:#111735b8;min-height:130px}.side-panel h3{margin:0 0 9px;color:var(--gold);font-size:13px;letter-spacing:.08em}.side-panel p{margin:4px 0;color:#d4d8f2;font-size:13px}.wheel-wrap{position:relative;width:min(70vw,320px);aspect-ratio:1;margin:auto;filter:drop-shadow(0 10px 22px #0008)}#wheel{position:absolute;inset:8px;border-radius:50%;border:9px solid #f5d47b;background:conic-gradient(#c33e56 0 22.5deg,#236eb0 22.5deg 45deg,#27845e 45deg 67.5deg,#7646a9 67.5deg 90deg,#c36b32 90deg 112.5deg,#236eb0 112.5deg 135deg,#27845e 135deg 157.5deg,#7646a9 157.5deg 180deg,#c33e56 180deg 202.5deg,#236eb0 202.5deg 225deg,#27845e 225deg 247.5deg,#7646a9 247.5deg 270deg,#c36b32 270deg 292.5deg,#236eb0 292.5deg 315deg,#27845e 315deg 337.5deg,#7646a9 337.5deg 360deg);box-shadow:inset 0 0 0 3px #fff5,inset 0 0 22px #0008;transition:transform 4.6s cubic-bezier(.12,.72,.08,1)}#wheel:after{content:"";position:absolute;inset:38%;border-radius:50%;border:5px solid #fff0b4;background:radial-gradient(circle at 35% 30%,#fff3bd,#c78a35 55%,#70451e);box-shadow:0 4px 10px #0009}.wheel-label{position:absolute;left:50%;top:50%;width:44%;height:22px;margin-left:-22%;margin-top:-11px;transform-origin:50% 50%;text-align:center;font-size:clamp(8px,1.5vw,12px);font-weight:950;color:white;text-shadow:0 2px 3px #000;z-index:1}.pointer{position:absolute;z-index:3;left:calc(50% - 13px);top:-2px;width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:34px solid #fff1b6;filter:drop-shadow(0 3px 3px #000)}.wheel-core{position:absolute;z-index:2;inset:43%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3bd,#c78a35 55%,#70451e);pointer-events:none}
+#seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:950px;margin:15px auto}.pod{position:relative;text-align:center;min-width:0;padding:12px 8px 10px;border:1px solid #5e6194;border-bottom:5px solid #4d4e75;border-radius:12px;background:linear-gradient(145deg,#28285c,#121735);box-shadow:0 7px 16px #0004}.pod.on{border-color:var(--gold);border-bottom-color:#e5ad43;box-shadow:0 0 22px #f7d36b66;transform:translateY(-3px)}.pod .avatar{font-size:25px}.pod strong{display:block;overflow-wrap:anywhere}.pod .score{font-size:23px;color:var(--gold2);font-weight:950}.pod small{color:#aeb8dc}.pod.out{opacity:.45;filter:grayscale(.7)}
+.control-zone{max-width:1050px;margin:14px auto 0;padding:14px;border:1px solid #625e9f;border-radius:15px;background:#101635d9}.control-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.control-head h3{margin:0;color:var(--gold)}#timer{font-size:22px;font-weight:950;color:var(--gold2)}#controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0}#keys{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}#keys button{min-width:37px;padding:8px 9px;border-radius:7px;background:linear-gradient(#e4eaff,#a9c5ed);border-color:#e7f3ff;color:#12244c;font-weight:900}#keys button.used{background:#3d4569;color:#8b94b5;border-color:#4e5779;text-decoration:line-through}.solve-row{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:12px}.solve-row input{width:min(300px,60vw)}.host-tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}.bottom{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:12px}.chat{display:flex;gap:6px;flex:1;min-width:220px}.chat input{flex:1}#log{max-height:92px;overflow:auto;color:#cbd2ee;font-size:13px;flex:1;min-width:180px;text-align:left}.conf{position:fixed;top:-20px;width:8px;height:13px;animation:fall 3.2s linear forwards;pointer-events:none;z-index:9}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media(max-width:720px){#game{padding:8px}.studio{padding:12px}.arena{grid-template-columns:1fr;gap:9px}.side-panel{min-height:auto}.wheel-wrap{width:min(64vw,270px);grid-row:1}.arena .side-panel:first-child{grid-row:2}.arena .side-panel:last-child{grid-row:3}#seats{gap:6px}.pod{padding:8px 4px}.pod .score{font-size:19px}.topbar{align-items:flex-start}.bottom{align-items:stretch}.chat{order:1;width:100%}#log{order:2}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<section id="join"><div class="brand">SÖZLƏR MEYDANI</div><p class="sub">Bilik, şans və söz ustalığının böyük televiziya yarışı</p><div class="join-card"><h2>Studiyaya xoş gəlmisiniz</h2><div class="join-grid"><input id="name" maxlength="20" placeholder="Oyunçu adı"><input id="code" maxlength="6" placeholder="Otaq kodu"><select id="lang"><option value="az">Azərbaycan dili</option><option value="ru">Русский</option><option value="en">English</option></select></div><div class="join-actions"><button onclick="go('create')">Yeni studiya yarat</button><button class="secondary" onclick="go('join')">Oyuna qoşul</button><button class="secondary" onclick="go('join',true)">Tamaşaçı ol</button></div><p class="hint">Tam raund sistemi üçün 7 oyunçu lazımdır. Otaq sahibi oyunu başladır.</p></div></section>
+<section id="game" hidden><header class="topbar"><div><div class="mini-brand">✦ SÖZLƏR MEYDANI</div><div class="meta" id="info"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="music">🎵 Musiqi: bağlı</button><button class="secondary" id="mute">🔊 Səs aktiv</button></div></header><main class="studio"><div class="stage-head"><div class="eyebrow">Canlı televiziya viktorinası</div><h1 id="round">Böyük söz yarışı</h1></div><div class="host"><div class="host-label">★ STUDİYA APARICISI ★</div><div class="host-text" id="say">İştirakçılarımızı salamlayırıq!</div></div><p class="question" id="q"></p><div id="board" aria-label="Gizli söz lövhəsi"></div><div class="arena"><aside class="side-panel"><h3>OYUN QAYDASI</h3><p>Çarxı fırladın və samit hərf seçin.</p><p>Sait almaq üçün 250 xal lazımdır.</p><p>Sözü bildikdə cavabınızı daxil edin.</p></aside><div class="wheel-wrap"><div class="pointer"></div><div id="wheel"></div><div class="wheel-core"></div></div><aside class="side-panel"><h3>RAUND MƏLUMATI</h3><p id="category">Kateqoriya: —</p><p id="turnLabel">Növbə: —</p><p id="usedLabel">Açılmış hərflər: —</p></aside></div><div id="seats"></div><section class="control-zone"><div class="control-head"><h3>OYUNÇU PANELİ</h3><div id="timer">⏱ —</div></div><div id="controls"></div><div id="keys"></div><div class="solve-row"><input id="guess" placeholder="Sözü tam yazın"><button id="solveBtn" onclick="solve()">Cavabı yoxla</button></div><div class="host-tools"><button id="nextBtn" onclick="emit('next')">Növbəti mərhələni başlat</button><button class="secondary" onclick="toggleFullscreen()">⛶ Tam ekran</button></div></section></main><footer class="bottom"><div id="log"></div><div class="chat"><input id="msg" maxlength="160" placeholder="Studiyaya mesaj yaz..."><button class="secondary" onclick="sendChat()">Göndər</button><button class="secondary" onclick="chat('👏')">👏</button><button class="secondary" onclick="chat('🎉')">🎉</button></div></footer></section>
+<script src="/socket.io/socket.io.js"></script><script>
+const $=id=>document.getElementById(id),socket=io('/pole');let st=null,session=null,lastSay='',lastSpin='',lastState='',deadline=0,muted=false,angle=0,roundHistory=[];
+const emit=(event,data={})=>socket.emit(event,data,r=>{if(!r?.ok)showMessage(r?.error||'Əməliyyat alınmadı')});
+function showMessage(t){$('say').textContent=t;}
+function enter(event,data){socket.emit(event,data,r=>{if(!r?.ok)return alert(r?.error||'Qoşulmaq mümkün olmadı');session={code:r.code,token:r.token||null,name:data.name,spectate:!r.token,isOwner:!!r.isOwner};sessionStorage.setItem('pole-session',JSON.stringify(session));$('join').hidden=true;$('game').hidden=false;});}
+function go(event,spectate=false){const name=$('name').value.trim()||'Oyunçu';if(event==='join'&&!$('code').value.trim())return alert('Otaq kodunu daxil edin.');enter(event,{name,code:$('code').value.trim().toUpperCase(),lang:$('lang').value,spectate});}
+function resume(){try{const old=JSON.parse(sessionStorage.getItem('pole-session'));if(old?.code&&old?.token){session=old;socket.emit('join',{code:old.code,token:old.token,name:old.name},r=>{if(r?.ok){session.isOwner=!!r.isOwner;sessionStorage.setItem('pole-session',JSON.stringify(session));$('join').hidden=true;$('game').hidden=false;}else{session=null;sessionStorage.removeItem('pole-session');}});}}catch{sessionStorage.removeItem('pole-session');}}
+socket.on('connect',()=>{if(!session)resume();});
+socket.on('chat',m=>{const line=document.createElement('div');line.textContent=m.name+': '+m.text;$('log').append(line);$('log').scrollTop=$('log').scrollHeight;});
+function el(tag,text,parent,cls){const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;parent.append(x);return x;}
+function renderWheel(sectors){const w=$('wheel');w.replaceChildren();const colors=['#b93655','#1f68a8','#26845d','#7544a5','#bd6c31'];const n=sectors.length;w.style.background=`conic-gradient(${sectors.map((v,i)=>`${colors[i%colors.length]} ${i*360/n}deg ${(i+1)*360/n}deg`).join(',')})`;sectors.forEach((v,i)=>{const label=el('span',String(v),w,'wheel-label');label.style.transform=`rotate(${i*360/n+180/n}deg) translateY(calc(-1 * (min(35vw, 145px)))) rotate(${-i*360/n-180/n}deg)`;});}
+function spinWheel(s){const key=s.round+':'+s.spin.n;if(key===lastSpin)return;lastSpin=key;const step=360/s.sectors.length;angle+=1800+(360-s.spin.index*step);$('wheel').style.transform=`rotate(${angle}deg)`;tone([540,680,820],.08,'square');}
+function render(s){st=s;$('info').textContent=`OTAQ ${s.code} · ${s.viewers} tamaşaçı · ${s.lobby.length}/7 iştirakçı`;$('round').textContent=s.round;$('say').textContent=s.say;$('q').innerHTML='';if(s.question){const b=document.createElement('b');b.textContent='Sual: ';$('q').append(b,document.createTextNode(s.question));}$('category').textContent='Kateqoriya: '+(s.category||'Ümumi bilik');$('turnLabel').textContent='Növbə: '+(s.seats[s.turn]?.name||'—');$('usedLabel').textContent='Açılmış hərflər: '+(s.used.join(' ')||'—');
+$('board').replaceChildren();s.board.forEach(c=>el('span',c||'', $('board'),c?'open':''));
+if(!$('wheel').children.length)renderWheel(s.sectors);if(s.spin)spinWheel(s);
+$('seats').replaceChildren();s.seats.forEach((p,i)=>{const d=el('div','',$('seats'),'pod'+(i===s.turn?' on':'')+(p.out?' out':''));el('div',p.online?'🎙️':'📴',d,'avatar');el('strong',p.name,d);el('div',String(p.score)+' xal',d,'score');el('small',p.prizes?.length?'Mükafat: '+p.prizes.join(', '):(p.out?'Raunddan çıxıb':'İştirakçı'),d);});
+const myTurn=!!session?.token&&session.name===s.currentPlayer;
+const c=$('controls'),k=$('keys');c.replaceChildren();k.replaceChildren();const isPlayer=!!session?.token;const button=(label,fn,disabled=false,cls='')=>{const b=el('button',label,c,cls);b.disabled=disabled;b.onclick=fn;return b;};
+if(s.phase==='lobby')button('7 oyunçu gözlənilir',()=>{},true);
+if(s.phase==='spin')button('🎡 ÇARXI FIRLAT',()=>act('spin'),!myTurn);
+if(s.phase==='prize'){button('🎁 Mükafatı götür',()=>act('prize','take'),!myTurn);button('Oyuna davam et',()=>act('prize','play'),!myTurn,'secondary');}
+if(s.phase==='super')el('div','Superfinal: '+s.superLetters+' hərf seçin.',c);
+if(s.phase==='superSolve')el('div','Son cavabınızı daxil edin.',c);
+if(['spin','letter','superSolve'].includes(s.phase)){const input=$('guess');input.disabled=!myTurn;}
+const canChoose=myTurn&&['spin','letter','super'].includes(s.phase);s.alphabet.forEach(l=>{const v=s.vowels.includes(l);let type=s.phase==='super'?'superLetter':s.phase==='letter'?(!v?'letter':null):(v?'vowel':null);const b=el('button',l,k);b.disabled=!canChoose||!type||s.used.includes(l);if(s.used.includes(l))b.classList.add('used');b.onclick=()=>act(type,l);});
+$('solveBtn').disabled=!myTurn||!['spin','letter','superSolve'].includes(s.phase);$('nextBtn').disabled=!session?.isOwner||!['roundEnd','lobby'].includes(s.phase);deadline=s.timeLeft?Date.now()+s.timeLeft:0;
+if(lastSay!==s.say){lastSay=s.say;if(!muted&&'speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say);u.lang=s.lang==='az'?'az-AZ':s.lang==='ru'?'ru-RU':'en-US';u.rate=.96;speechSynthesis.speak(u);}}
+if(['roundEnd','end'].includes(s.phase)&&lastState!==s.phase){tone([523,659,784,1047],.16);confetti();}lastState=s.phase;
+}
+socket.on('state',render);
+function act(type,value){emit('act',{type,value});}
+function solve(){const value=$('guess').value.trim();if(!value)return showMessage('Əvvəlcə cavabı yazın.');act(st?.phase==='superSolve'?'superSolve':'solve',value);$('guess').value='';}
+function chat(text){if(text)emit('chat',{text});}function sendChat(){chat($('msg').value.trim());$('msg').value='';}
+function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.();}
+let audio=null,musicOn=false,musicTimer=null,musicStep=0;
+function audioContext(){audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();return audio;}
+function tone(freqs,step,type='triangle'){if(muted)return;try{const ctx=audioContext();freqs.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*step;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.045,t);g.gain.exponentialRampToValueAtTime(.001,t+step*1.6);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+step*1.6);});}catch{}}
+// Original synthesized game-show theme; no commercial recording or copyrighted song is used.
+const melody=[659,784,988,784,698,880,1047,880,659,784,988,1175,1047,880,784,659,587,698,880,698,659,784,988,784,523,659,784,988,880,784,659,523];
+function musicTick(){if(!musicOn||muted)return;try{const ctx=audioContext(),t=ctx.currentTime+.03,n=melody[musicStep%melody.length];const o=ctx.createOscillator(),g=ctx.createGain(),filter=ctx.createBiquadFilter();o.type='triangle';o.frequency.setValueAtTime(n,t);filter.type='lowpass';filter.frequency.value=2200;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.035,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.34);o.connect(filter).connect(g).connect(ctx.destination);o.start(t);o.stop(t+.36);if(musicStep%4===0){const bass=ctx.createOscillator(),bg=ctx.createGain();bass.type='sine';bass.frequency.value=[131,110,147,98][Math.floor(musicStep/4)%4];bg.gain.setValueAtTime(.0001,t);bg.gain.linearRampToValueAtTime(.018,t+.04);bg.gain.exponentialRampToValueAtTime(.0001,t+.55);bass.connect(bg).connect(ctx.destination);bass.start(t);bass.stop(t+.56);}musicStep++;}catch{}}
+function startMusic(){try{audioContext();musicOn=true;musicStep=0;musicTick();clearInterval(musicTimer);musicTimer=setInterval(musicTick,360);$('music').textContent='🎵 Musiqi: aktiv';}catch{showMessage('Brauzer audio imkanını aktivləşdirə bilmədi. Yenidən cəhd edin.');}}
+function stopMusic(){musicOn=false;clearInterval(musicTimer);musicTimer=null;$('music').textContent='🎵 Musiqi: bağlı';}
+$('music').onclick=()=>musicOn?stopMusic():startMusic();
+function confetti(){for(let i=0;i<65;i++){const x=el('i','',document.body,'conf');x.style.cssText=`left:${Math.random()*100}%;background:hsl(${Math.random()*360} 90% 60%);animation-delay:${Math.random()*.8}s`;setTimeout(()=>x.remove(),4200);}}
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇 Səs bağlı':'🔊 Səs aktiv';if(muted){if('speechSynthesis'in window)speechSynthesis.cancel();stopMusic();}};
+setInterval(()=>$('timer').textContent=deadline?'⏱ '+Math.max(0,Math.ceil((deadline-Date.now())/1000)):'⏱ —',200);
+$('guess').addEventListener('keydown',e=>{if(e.key==='Enter')solve();});$('msg').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();});
+</script></body></html>

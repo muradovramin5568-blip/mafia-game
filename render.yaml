@@ -1,13 +1,7 @@
 services:
   - type: web
-    name: mafia-onlayn
+    name: pole-chudes
     runtime: node
     plan: free
-    buildCommand: npm ci --omit=dev
+    buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /healthz
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: ADMIN_KEY
-        sync: false
