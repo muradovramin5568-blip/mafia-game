@@ -77,5 +77,9 @@ Həmişə aktiv: **revanş** (hamı razılaşanda eyni heyətlə), **əşya atma
 
 **Xüsusi rollar:** otaqda ən çox 2, Sakinlərin yerinə, şəhər tərəfində. Güc limiti 4 xal: yoxlama/müalicə/atəş 3, blok/qoruma/izləmə 2, zireh/ikiqat səs 2. Gecə sırası: blok → müalicə/qoruma → hücum → zireh. Belə oyunlar reytinqə düşmür.
 
+## 3D masa və musiqi
+- `public/table3d.js` + `public/vendor/three.min.js` (three.js, MIT). WebGL olmayan cihazda adi görünüş açılır; Ayarlardan da söndürmək olar.
+- Fon musiqisi brauzerdə bəstələnir (gözləmə, gecə, gündüz, gərgin səsvermə), xarici mahnı faylı yoxdur.
+
 ## Personaj şəkilləri
 `public/portraits/` qovluğuna `1.jpg` … `12.jpg` qoyun (kvadrat, 512x512). Server yenidən işə düşəndə avtomatik görünür.

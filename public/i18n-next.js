@@ -1,5 +1,7 @@
 'use strict';
 // Yeni nəsil mexanikaların tərcümələri (az / tr / en)
+const EXTRA_3D = { az: '3D masa (zəif telefonda söndürün)', tr: '3D masa (zayıf telefonda kapatın)', en: '3D table (turn off on slow phones)' };
+for (const [code, text] of Object.entries(EXTRA_3D)) I18N[code]['ui.3d'] = text;
 for (const [code, extra] of Object.entries({
  "az": {
   "set.next": "Yeni nəsil mexanikalar",

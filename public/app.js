@@ -191,7 +191,7 @@ socket.on('state', (s) => {
 function effects() {
   const s = state;
   const bright = ['day', 'vote', 'result', ...TRIAL].includes(s.phase);
-  Sound.mood(bright ? 'day' : 'night');
+  Sound.mood(['vote', ...TRIAL].includes(s.phase) ? 'tense' : s.phase === 'lobby' ? 'lobby' : bright ? 'day' : 'night');
   Weather.set(!bright);
   if (!prev) return;
   if (!prev.me.role && s.me.role) { roleHidden = false; setTimeout(showReveal, 2300); }
@@ -530,12 +530,22 @@ function renderPlayers() {
     card.append(el('div', 'avatar', '?'), el('div', 'pname', t('p.empty')));
     cards.push(card);
   }
-  $('players').replaceChildren(...seatAtTable(cards));
+  const seated = seatAtTable(cards);
+  if (seated === window.Table3D && use3d) seat3d(seated, cards);
+  else $('players').replaceChildren(...seated);
 }
 
-// Geniş ekranda həmişə, telefonda 8 nəfərə qədər dairəvi masa; çoxdursa şəbəkə
+let use3d = local.get('3d') !== '0';
+// 3D masa; cihaz dəstəkləmirsə (və ya ayarlardan söndürülübsə) adi dairəvi görünüş
 function seatAtTable(cards) {
   const box = $('players');
+  const stage = use3d ? window.Table3D : null;
+  box.classList.toggle('d3', !!stage);
+  if (stage) {
+    box.classList.remove('table');
+    return stage;
+  }
+  box.style.height = '';
   const table = box.clientWidth >= 640 || cards.length <= 8;
   box.classList.toggle('table', table);
   if (!table) return cards;
@@ -545,17 +555,26 @@ function seatAtTable(cards) {
     card.style.left = `calc(50% + ${Math.cos(angle).toFixed(4)} * (50% - var(--seat) / 2))`;
     card.style.top = `calc(50% + ${Math.sin(angle).toFixed(4)} * (50% - var(--edge)))`;
   });
-  const center = el('div', 'felt');
-  const props = el('div', 'props');
-  props.innerHTML = '<i class="deck"></i><i class="glass"></i><i class="chip c1"></i><i class="chip c2"></i>';
-  center.append(
-    el('div', 'lamp'),
-    props,
-    el('div', 'felt-icon', { lobby: '🎩', night: '🌙', day: '☀️', vote: '🗳️', result: '⚖️', ended: '🏆', defense: '🗣', questions: '❓', verdict: '⚖️' }[state.phase]),
-    el('div', 'muted', state.phase === 'lobby' ? `${state.players.length}/${state.max}` : t('felt.alive', { n: state.players.filter((p) => p.alive).length })),
-  );
-  return [center, ...cards];
+  return [el('div', 'felt'), ...cards];
 }
+function seat3d(stage, cards) {
+  const s = state;
+  const box = $('players');
+  const seats = cards.map((_, i) => {
+    const p = s.players[i];
+    if (!p) return { empty: true };
+    return {
+      id: p.id, avatar: p.avatar, color: PALETTE[p.avatar % 12], me: p.id === s.me.id, left: p.left,
+      dead: !p.alive && s.phase !== 'lobby', accused: s.trial?.accused === p.id,
+    };
+  });
+  // Kətan yerində qalır ki, hər yeniləmədə 3D səhnə sıfırlanmasın
+  for (const node of [...box.children]) if (node !== stage.canvas) node.remove();
+  if (!stage.canvas.isConnected) box.append(stage.canvas);
+  box.append(...cards);
+  stage.layout(box, cards, seats, { day: ['day', 'vote', 'result', ...TRIAL].includes(s.phase), focus: s.trial?.accused ?? null });
+}
+window.addEventListener('table3d', () => { if (state) renderPlayers(); });
 
 function renderReactions() {
   const s = state;
@@ -722,6 +741,12 @@ const panels = {
     select.onchange = () => { lang = select.value; local.set('lang', lang); applyLang(); panels.settings(); };
     const row = el('label', 'rule', t('ui.lang'));
     row.append(select);
+    const three = el('input');
+    Object.assign(three, { type: 'checkbox', checked: use3d });
+    three.onchange = () => { use3d = three.checked; local.set('3d', use3d ? '1' : '0'); if (state) renderPlayers(); };
+    const threeRow = el('label', 'rule', t('ui.3d'));
+    threeRow.append(three);
+    nodes.push(threeRow);
     const voice = el('input');
     Object.assign(voice, { type: 'checkbox', checked: narrator });
     voice.onchange = () => { narrator = voice.checked; local.set('narrator', narrator ? '1' : '0'); };

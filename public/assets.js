@@ -30,7 +30,9 @@ const Sound = (() => {
   let musicGain = null;
   let mood = 'night';
   let timer = null;
-  const vol = { sfx: 1, music: 0.3 };
+  const vol = { sfx: 1, music: 0.5 };
+  let ducked = false;
+  const level = () => vol.music * 1.8 * (ducked ? 0.25 : 1); // səsli danışıqda musiqi alçalır
   try { Object.assign(vol, JSON.parse(localStorage.getItem('volume')) || {}); } catch {}
 
   function unlock() {
@@ -39,11 +41,12 @@ const Sound = (() => {
     if (!ctx) {
       ctx = new AC();
       musicGain = ctx.createGain();
-      musicGain.gain.value = vol.music;
-      musicGain.connect(ctx.destination);
+      musicGain.gain.value = level();
+      const limiter = ctx.createDynamicsCompressor();
+      musicGain.connect(limiter).connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
-    if (!timer) { timer = setInterval(bar, 4000); bar(); }
+    if (!timer) { timer = setInterval(tick, 80); rain(); }
   }
   function tone(freq, start, dur, type = 'sine', level = 0.15, out = null) {
     const o = ctx.createOscillator();
@@ -58,12 +61,6 @@ const Sound = (() => {
     o.start(t);
     o.stop(t + dur + 0.05);
   }
-  // Sintez edilən fon musiqisi: gecə tutqun, gündüz daha işıqlı akkordlar
-  const CHORDS = {
-    night: [[110, 130.8, 164.8], [87.3, 110, 130.8], [98, 116.5, 146.8], [82.4, 103.8, 123.5]],
-    day: [[130.8, 164.8, 196], [146.8, 174.6, 220], [110, 138.6, 164.8], [98, 123.5, 146.8]],
-  };
-  let step = 0;
   // Yağış: süzgəcdən keçirilmiş küy
   let rainGain = null;
   function noise(seconds) {
@@ -101,13 +98,100 @@ const Sound = (() => {
     }
     rainGain.gain.setTargetAtTime(mood === 'night' ? vol.music * 0.12 : 0, ctx.currentTime, 1);
   }
-  function bar() {
+  // ---------- fon musiqisi: brauzerdə bəstələnir, xarici fayl və müəllif hüququ problemi yoxdur ----------
+  const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+  // Hər əhval üçün: temp, akkordlar (kök not + intervallar), ritm və melodiya (16 addımlıq)
+  const TRACKS = {
+    night: { bpm: 92, chords: [[38, 0, 3, 7], [34, 0, 4, 7], [31, 0, 3, 7], [33, 0, 4, 7]],
+      bass: 'x.x.x.x.x.x.x.xx', kick: 'x.......x.x.....', snare: '............x...', hat: 'x.x.x.x.x.x.xxxx',
+      lead: [12, null, null, 15, null, null, 19, null, 20, null, null, 19, null, 15, null, null], wave: 'triangle' },
+    lobby: { bpm: 104, chords: [[45, 0, 3, 7], [50, 0, 3, 7], [41, 0, 4, 7], [40, 0, 4, 10]],
+      bass: 'x...x...x...x.x.', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x..xx.x.x..xx.x.',
+      lead: [null, null, 12, null, 15, 17, null, 19, null, null, 17, 15, null, 12, null, null], wave: 'square' },
+    day: { bpm: 112, chords: [[43, 0, 3, 7], [39, 0, 4, 7], [36, 0, 3, 7], [38, 0, 4, 10]],
+      bass: 'x..x..x.x..x.x..', kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x.xxx.xxx.xxx.xx',
+      lead: [19, null, 15, null, null, 17, 19, null, 22, null, 19, null, 17, null, 15, null], wave: 'square' },
+    tense: { bpm: 132, chords: [[38, 0, 3, 7], [38, 0, 3, 8], [39, 0, 4, 7], [37, 0, 3, 6]],
+      bass: 'xxxxxxxxxxxxxxxx', kick: 'x...x...x...x.x.', snare: '....x.......x.xx', hat: 'xxxxxxxxxxxxxxxx',
+      lead: [24, 19, 15, 19, 24, 19, 15, 19, 27, 19, 15, 19, 26, 19, 15, 19], wave: 'sawtooth' },
+  };
+  let step = 0;
+  let nextAt = 0;
+  let noiseBuffer = null;
+  function voiceNote(freq, at, dur, type, level, cutoff) {
+    const o = ctx.createOscillator();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    f.type = 'lowpass';
+    f.frequency.value = cutoff;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(level, at + Math.min(0.04, dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(f).connect(g).connect(musicGain);
+    o.start(at);
+    o.stop(at + dur + 0.05);
+  }
+  function drum(kind, at) {
+    if (kind === 'kick') {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.setValueAtTime(140, at);
+      o.frequency.exponentialRampToValueAtTime(42, at + 0.14);
+      g.gain.setValueAtTime(0.5, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+      o.connect(g).connect(musicGain);
+      o.start(at);
+      o.stop(at + 0.25);
+      return;
+    }
+    noiseBuffer ??= noise(1).buffer;
+    const src = ctx.createBufferSource();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = noiseBuffer;
+    f.type = kind === 'hat' ? 'highpass' : 'bandpass';
+    f.frequency.value = kind === 'hat' ? 7500 : 1900;
+    const dur = kind === 'hat' ? 0.04 : 0.17;
+    g.gain.setValueAtTime(kind === 'hat' ? 0.07 : 0.22, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(f).connect(g).connect(musicGain);
+    src.start(at, Math.random() * 0.5, dur + 0.02);
+  }
+  function playStep(track, at, sixteenth) {
+    const i = step % 16;
+    const bar = Math.floor(step / 16);
+    const [root, ...tones] = track.chords[bar % track.chords.length];
+    // 8 xanədən bir zərbsiz nəfəs, sonra yenidən yüklənir
+    const drop = bar % 8 === 4;
+    if (i === 0) tones.forEach((n) => {
+      for (const detune of [0.997, 1.003]) voiceNote(hz(root + 12 + n) * detune, at, sixteenth * 16, 'sawtooth', 0.028, 900);
+    });
+    if (track.bass[i] === 'x') voiceNote(hz(root + (i % 8 === 6 ? 7 : 0)), at, sixteenth * 1.8, 'sawtooth', 0.17, 420);
+    if (!drop && track.kick[i] === 'x') drum('kick', at);
+    if (!drop && track.snare[i] === 'x') drum('snare', at);
+    if (track.hat[i] === 'x') drum('hat', at);
+    const note = track.lead[i];
+    if (note !== null && bar % 4 >= 1) {
+      const pitch = hz(root + 12 + note);
+      voiceNote(pitch, at, sixteenth * 2.6, track.wave, 0.06, 2600);
+      voiceNote(pitch, at + sixteenth * 3, sixteenth * 2, track.wave, 0.018, 1500); // əks-səda
+    }
+    // Hər 8-ci xanənin sonunda gərginlik zərbəsi
+    if (bar % 8 === 7 && i >= 12) drum('snare', at + sixteenth / 2);
+  }
+  function tick() {
     if (!ctx || ctx.state !== 'running') return;
-    rain();
-    if (!vol.music || document.hidden) return;
-    const chord = CHORDS[mood][step++ % 4];
-    chord.forEach((f) => tone(f, 0, 4.5, 'sine', 0.09, musicGain));
-    tone(chord[2] * 2, 2, 1.8, 'triangle', 0.03, musicGain);
+    if (!vol.music || document.hidden) { nextAt = 0; return; }
+    const track = TRACKS[mood] ?? TRACKS.night;
+    const sixteenth = 60 / track.bpm / 4;
+    if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
+    while (nextAt < ctx.currentTime + 0.3) {
+      playStep(track, nextAt, sixteenth);
+      nextAt += sixteenth;
+      step += 1;
+    }
   }
   const effects = {
     join: () => { tone(520, 0, 0.15); tone(780, 0.1, 0.2); },
@@ -126,10 +210,16 @@ const Sound = (() => {
     unlock,
     vol,
     play(name) { if (vol.sfx && ctx && ctx.state === 'running') effects[name]?.(); },
-    mood(m) { mood = m; if (ctx && ctx.state === 'running') rain(); },
+    mood(m) {
+      if (m === mood) return;
+      mood = m;
+      step = 0;
+      if (ctx && ctx.state === 'running') rain();
+    },
+    duck(value) { ducked = value; if (musicGain) musicGain.gain.value = level(); },
     set(kind, value) {
       vol[kind] = value;
-      if (kind === 'music' && musicGain) { musicGain.gain.value = value; rain(); }
+      if (kind === 'music' && musicGain) { musicGain.gain.value = level(); rain(); }
       try { localStorage.setItem('volume', JSON.stringify(vol)); } catch {}
     },
   };

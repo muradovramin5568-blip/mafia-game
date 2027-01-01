@@ -107,6 +107,7 @@ const Voice = (() => {
       return;
     }
     muted = false;
+    Sound.duck(true);
     send('voice.join', {}, (res) => { if (!res.ok) stop(false); });
   }
 
@@ -114,6 +115,7 @@ const Voice = (() => {
     for (const id of [...peers.keys()]) close(id);
     stream?.getTracks().forEach((x) => x.stop());
     stream = null;
+    Sound.duck(false);
     if (tell && state) send('voice.leave');
     render();
   }

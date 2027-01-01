@@ -359,3 +359,24 @@ input[type=range] { padding: 0; accent-color: var(--red2); max-width: 220px; }
 .win-box .good, .win-box #winMemories { font-size: .9rem; }
 #winMemories { margin-bottom: 12px; }
 .players.table .mic { top: 0; left: 0; }
+
+/* ===== 3D masa ===== */
+.players.d3 { display: block; position: relative; }
+.stage3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+.players.d3 .player { position: absolute; z-index: 2; translate: -50% -100%; width: max-content; min-width: 70px; max-width: 120px; padding: 4px 8px; gap: 2px; border-radius: 12px; background: rgba(12,8,12,.78); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.players.d3 .player.below { translate: -50% 0; z-index: 3; }
+.players.d3 .player:hover { transform: none; }
+.players.d3 .player > .avatar, .players.d3 .status { display: none; }
+.players.d3 .pname { font-size: .8rem; line-height: 1.15; }
+.players.d3 .tag, .players.d3 .badge { font-size: .62rem; padding: 1px 5px; }
+.players.d3 .act { margin-top: 2px; padding: 5px 8px; font-size: .78rem; }
+.players.d3 .stamp { position: static; translate: none; transform: none; animation: none; font-size: .65rem; padding: 0 5px; }
+.players.d3 .dot { display: none; }
+.players.d3 .mic { position: absolute; left: -6px; top: -6px; }
+.players.d3 .kick { top: -8px; right: -8px; }
+.players.d3 .player.empty { min-width: 56px; }
+@media (max-width: 640px) {
+  .players.d3 { margin: 0 -8px; }
+  .players.d3 .player { min-width: 58px; max-width: 86px; padding: 3px 5px; }
+  .players.d3 .pname { font-size: .7rem; }
+}
