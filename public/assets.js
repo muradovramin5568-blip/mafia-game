@@ -25,161 +25,129 @@ function avatarSVG(i) {
     <path d="M28 40q4 2 8 0" stroke="#7a3b33" stroke-width="1.5" fill="none"/>${hats[i % 4]}${extra[(i + Math.floor(i / 4)) % 4]}</svg>`;
 }
 
+// Bütün səslər brauzerdə sintez olunur: film tipli gərginlik musiqisi və bir neçə vurğu effekti.
 const Sound = (() => {
   let ctx = null;
-  let musicGain = null;
-  let mood = 'night';
+  let musicBus = null;
+  let sfxBus = null;
+  let reverb = null;
+  let noiseBuffer = null;
+  let mood = 'lobby';
   let timer = null;
-  const vol = { sfx: 1, music: 0.5 };
   let ducked = false;
-  const level = () => vol.music * 1.8 * (ducked ? 0.25 : 1); // səsli danışıqda musiqi alçalır
-  try { Object.assign(vol, JSON.parse(localStorage.getItem('volume')) || {}); } catch {}
+  const vol = { sfx: 0.7, music: 0.6 };
+  // Yeni açar: köhnə versiyadan qalan səviyyələr yeni balansı pozmasın
+  try { Object.assign(vol, JSON.parse(localStorage.getItem('volume2')) || {}); } catch {}
+  const musicLevel = () => vol.music * (ducked ? 0.22 : 1); // səsli danışıqda musiqi alçalır
 
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!ctx) {
       ctx = new AC();
-      musicGain = ctx.createGain();
-      musicGain.gain.value = level();
+      // Ümumi limiter: heç bir səs cırıltı vermir
       const limiter = ctx.createDynamicsCompressor();
-      musicGain.connect(limiter).connect(ctx.destination);
+      limiter.threshold.value = -16;
+      limiter.ratio.value = 8;
+      limiter.connect(ctx.destination);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = musicLevel();
+      sfxBus = ctx.createGain();
+      sfxBus.gain.value = vol.sfx;
+      // Kino zalı əks-sədası
+      reverb = ctx.createConvolver();
+      const ir = ctx.createBuffer(2, ctx.sampleRate * 2.8, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const data = ir.getChannelData(c);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2.6;
+      }
+      reverb.buffer = ir;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      reverb.connect(wet).connect(limiter);
+      for (const bus of [musicBus, sfxBus]) { bus.connect(limiter); bus.connect(reverb); }
+      noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
     if (ctx.state === 'suspended') ctx.resume();
-    if (!timer) { timer = setInterval(tick, 80); rain(); }
+    if (!timer) timer = setInterval(tick, 80);
   }
-  function tone(freq, start, dur, type = 'sine', level = 0.15, out = null) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    const t = ctx.currentTime + start;
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * (out ? 1 : vol.sfx)), t + (out ? 0.8 : 0.03));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out || ctx.destination);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-  // Yağış: süzgəcdən keçirilmiş küy
-  let rainGain = null;
-  function noise(seconds) {
-    const buf = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    return src;
-  }
-  function burst(seconds, freq, level, delay = 0, type = 'lowpass') {
-    const src = noise(seconds);
-    const filter = ctx.createBiquadFilter();
-    filter.type = type;
-    filter.frequency.value = freq;
-    const g = ctx.createGain();
-    const t = ctx.currentTime + delay;
-    g.gain.setValueAtTime(Math.max(0.0002, level * vol.sfx), t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    src.connect(filter).connect(g).connect(ctx.destination);
-    src.start(t);
-  }
-  function rain() {
-    if (!rainGain) {
-      const src = noise(3);
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1800;
-      filter.Q.value = 0.4;
-      rainGain = ctx.createGain();
-      rainGain.gain.value = 0;
-      src.connect(filter).connect(rainGain).connect(ctx.destination);
-      src.start();
-    }
-    rainGain.gain.setTargetAtTime(mood === 'night' ? vol.music * 0.12 : 0, ctx.currentTime, 1);
-  }
-  // ---------- fon musiqisi: brauzerdə bəstələnir, xarici fayl və müəllif hüququ problemi yoxdur ----------
+
   const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-  // Hər əhval üçün: temp, akkordlar (kök not + intervallar), ritm və melodiya (16 addımlıq)
-  const TRACKS = {
-    night: { bpm: 92, chords: [[38, 0, 3, 7], [34, 0, 4, 7], [31, 0, 3, 7], [33, 0, 4, 7]],
-      bass: 'x.x.x.x.x.x.x.xx', kick: 'x.......x.x.....', snare: '............x...', hat: 'x.x.x.x.x.x.xxxx',
-      lead: [12, null, null, 15, null, null, 19, null, 20, null, null, 19, null, 15, null, null], wave: 'triangle' },
-    lobby: { bpm: 104, chords: [[45, 0, 3, 7], [50, 0, 3, 7], [41, 0, 4, 7], [40, 0, 4, 10]],
-      bass: 'x...x...x...x.x.', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x..xx.x.x..xx.x.',
-      lead: [null, null, 12, null, 15, 17, null, 19, null, null, 17, 15, null, 12, null, null], wave: 'square' },
-    day: { bpm: 112, chords: [[43, 0, 3, 7], [39, 0, 4, 7], [36, 0, 3, 7], [38, 0, 4, 10]],
-      bass: 'x..x..x.x..x.x..', kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x.xxx.xxx.xxx.xx',
-      lead: [19, null, 15, null, null, 17, 19, null, 22, null, 19, null, 17, null, 15, null], wave: 'square' },
-    tense: { bpm: 132, chords: [[38, 0, 3, 7], [38, 0, 3, 8], [39, 0, 4, 7], [37, 0, 3, 6]],
-      bass: 'xxxxxxxxxxxxxxxx', kick: 'x...x...x...x.x.', snare: '....x.......x.xx', hat: 'xxxxxxxxxxxxxxxx',
-      lead: [24, 19, 15, 19, 24, 19, 15, 19, 27, 19, 15, 19, 26, 19, 15, 19], wave: 'sawtooth' },
-  };
-  let step = 0;
-  let nextAt = 0;
-  let noiseBuffer = null;
-  function voiceNote(freq, at, dur, type, level, cutoff) {
+  function note(midi, at, dur, { type = 'sawtooth', level = 0.1, attack = 0.02, cutoff = 1600, detune = 0, out = musicBus } = {}) {
     const o = ctx.createOscillator();
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
     o.type = type;
-    o.frequency.value = freq;
+    o.frequency.value = hz(midi);
+    o.detune.value = detune;
     f.type = 'lowpass';
     f.frequency.value = cutoff;
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(level, at + Math.min(0.04, dur / 3));
+    g.gain.exponentialRampToValueAtTime(level, at + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    o.connect(f).connect(g).connect(musicGain);
+    o.connect(f).connect(g).connect(out);
     o.start(at);
     o.stop(at + dur + 0.05);
   }
-  function drum(kind, at) {
-    if (kind === 'kick') {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.setValueAtTime(140, at);
-      o.frequency.exponentialRampToValueAtTime(42, at + 0.14);
-      g.gain.setValueAtTime(0.5, at);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-      o.connect(g).connect(musicGain);
-      o.start(at);
-      o.stop(at + 0.25);
-      return;
-    }
-    noiseBuffer ??= noise(1).buffer;
+  // Simli akkord, mis nəfəsli zərbə, zəng
+  const strings = (midi, at, dur, level, out) => { for (const detune of [-9, 7]) note(midi, at, dur, { level, attack: dur * 0.35, cutoff: 1100, detune, out }); };
+  const brass = (midi, at, dur, level, out) => { for (const detune of [-6, 6]) note(midi, at, dur, { level, attack: dur * 0.45, cutoff: 750, detune, out }); };
+  const bell = (midi, at, level, out) => {
+    note(midi, at, 2.2, { type: 'sine', level, attack: 0.008, cutoff: 6000, out });
+    note(midi + 19, at, 0.9, { type: 'sine', level: level * 0.25, attack: 0.008, cutoff: 8000, out });
+  };
+  // Böyük təbil (taiko)
+  function boom(at, level, out = musicBus) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.setValueAtTime(110, at);
+    o.frequency.exponentialRampToValueAtTime(38, at + 0.3);
+    g.gain.setValueAtTime(level, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + 1);
     const src = ctx.createBufferSource();
     const f = ctx.createBiquadFilter();
-    const g = ctx.createGain();
+    const n = ctx.createGain();
     src.buffer = noiseBuffer;
-    f.type = kind === 'hat' ? 'highpass' : 'bandpass';
-    f.frequency.value = kind === 'hat' ? 7500 : 1900;
-    const dur = kind === 'hat' ? 0.04 : 0.17;
-    g.gain.setValueAtTime(kind === 'hat' ? 0.07 : 0.22, at);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    src.connect(f).connect(g).connect(musicGain);
-    src.start(at, Math.random() * 0.5, dur + 0.02);
+    f.type = 'lowpass';
+    f.frequency.value = 320;
+    n.gain.setValueAtTime(level * 0.8, at);
+    n.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+    src.connect(f).connect(n).connect(out);
+    src.start(at, 0, 0.2);
   }
+
+  // Hər səhnənin öz templəri; akkordlar re minorda (Dm, B♭, Gm, A)
+  const CHORDS = [[38, 50, 53, 57], [34, 46, 50, 53], [31, 43, 46, 50], [33, 45, 49, 52]];
+  const TRACKS = {
+    lobby: { bpm: 84, ost: 'x...x...x...x.x.', drum: 'x...............', motif: [74, null, null, 77, null, null, 76, null, 74, null, null, null, 69, null, null, null] },
+    night: { bpm: 66, ost: '................', drum: 'x..x............', motif: [null, null, null, null, 81, null, null, null, null, null, 80, null, null, null, null, null] },
+    day: { bpm: 96, ost: 'x.x.x.x.x.x.x.x.', drum: 'x.......x.....x.', motif: [69, null, null, null, 72, null, 74, null, null, null, 77, null, 76, null, null, null] },
+    tense: { bpm: 118, ost: 'xxxxxxxxxxxxxxxx', drum: 'x..x..x.x..x.xxx', motif: null },
+  };
+  const SHAPE = [0, 0, 2, 0, 1, 0, 2, 3, 0, 0, 2, 0, 1, 0, 3, 2];
+  let step = 0;
+  let nextAt = 0;
   function playStep(track, at, sixteenth) {
     const i = step % 16;
     const bar = Math.floor(step / 16);
-    const [root, ...tones] = track.chords[bar % track.chords.length];
-    // 8 xanədən bir zərbsiz nəfəs, sonra yenidən yüklənir
-    const drop = bar % 8 === 4;
-    if (i === 0) tones.forEach((n) => {
-      for (const detune of [0.997, 1.003]) voiceNote(hz(root + 12 + n) * detune, at, sixteenth * 16, 'sawtooth', 0.028, 900);
-    });
-    if (track.bass[i] === 'x') voiceNote(hz(root + (i % 8 === 6 ? 7 : 0)), at, sixteenth * 1.8, 'sawtooth', 0.17, 420);
-    if (!drop && track.kick[i] === 'x') drum('kick', at);
-    if (!drop && track.snare[i] === 'x') drum('snare', at);
-    if (track.hat[i] === 'x') drum('hat', at);
-    const note = track.lead[i];
-    if (note !== null && bar % 4 >= 1) {
-      const pitch = hz(root + 12 + note);
-      voiceNote(pitch, at, sixteenth * 2.6, track.wave, 0.06, 2600);
-      voiceNote(pitch, at + sixteenth * 3, sixteenth * 2, track.wave, 0.018, 1500); // əks-səda
+    const chord = CHORDS[bar % 4];
+    const bar16 = sixteenth * 16;
+    if (i === 0) {
+      note(chord[0], at, bar16 * 1.05, { type: 'triangle', level: 0.2, attack: 0.4, cutoff: 300 }); // dərin bas
+      chord.slice(1).forEach((m) => strings(m, at, bar16 * 1.1, 0.032));
+      if (mood === 'tense' && bar % 2 === 1) { brass(chord[0] + 12, at, bar16, 0.07); brass(chord[0] + 19, at, bar16, 0.05); }
     }
-    // Hər 8-ci xanənin sonunda gərginlik zərbəsi
-    if (bar % 8 === 7 && i >= 12) drum('snare', at + sixteenth / 2);
+    if (track.ost[i] === 'x') {
+      note(chord[1 + (SHAPE[i] % 3)] + (SHAPE[i] === 3 ? 12 : 0), at, sixteenth * 1.5,
+        { level: i % 4 === 0 ? 0.085 : 0.055, attack: 0.012, cutoff: mood === 'tense' ? 2400 : 1500 });
+    }
+    if (track.drum[i] === 'x') boom(at, i === 0 ? 0.42 : 0.24);
+    if (track.motif && bar % 2 === 1 && track.motif[i] !== null) bell(track.motif[i], at, 0.07);
   }
   function tick() {
     if (!ctx || ctx.state !== 'running') return;
@@ -193,34 +161,27 @@ const Sound = (() => {
       step += 1;
     }
   }
+
+  // Yalnız dramatik anlar səslənir; düymə, mesaj və qoşulma səsləri yoxdur
   const effects = {
-    join: () => { tone(520, 0, 0.15); tone(780, 0.1, 0.2); },
-    click: () => tone(300, 0, 0.08, 'triangle', 0.1),
-    night: () => [196, 155, 130].forEach((f, i) => tone(f, i * 0.35, 1.2, 'sine', 0.2)),
-    day: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle')),
-    vote: () => { tone(220, 0, 0.2, 'square', 0.08); tone(220, 0.25, 0.2, 'square', 0.08); },
-    death: () => { burst(0.5, 900, 0.7); tone(90, 0.1, 1.1, 'sawtooth', 0.2); tone(65, 0.3, 1.4, 'sawtooth', 0.18); },
-    thunder: () => { burst(2.5, 180, 0.6); burst(1.6, 90, 0.5, 0.4); },
-    heart: () => { tone(60, 0, 0.16, 'sine', 0.4); tone(52, 0.22, 0.2, 'sine', 0.3); },
-    card: () => { burst(0.18, 3500, 0.25, 0, 'highpass'); burst(0.12, 2500, 0.2, 0.12, 'highpass'); },
-    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.16, 0.45, 'triangle', 0.18)),
-    message: () => tone(900, 0, 0.07, 'sine', 0.05),
+    night: (t) => { boom(t, 0.7, sfxBus); brass(38, t, 2.6, 0.09, sfxBus); brass(44, t, 2.6, 0.06, sfxBus); },
+    day: (t) => { boom(t, 0.45, sfxBus); [62, 69, 74].forEach((m, i) => bell(m, t + i * 0.18, 0.1, sfxBus)); },
+    vote: (t) => { boom(t, 0.6, sfxBus); boom(t + 0.28, 0.75, sfxBus); brass(39, t + 0.28, 1.8, 0.09, sfxBus); },
+    death: (t) => { boom(t, 0.9, sfxBus); [38, 39, 44].forEach((m) => brass(m, t + 0.05, 3, 0.1, sfxBus)); bell(50, t + 0.4, 0.14, sfxBus); },
+    heart: (t) => { boom(t, 0.5, sfxBus); boom(t + 0.22, 0.32, sfxBus); },
+    win: (t) => { boom(t, 0.7, sfxBus); [50, 57, 62, 66].forEach((m) => brass(m, t, 3.2, 0.08, sfxBus)); [74, 78, 81, 86].forEach((m, i) => bell(m, t + 0.3 + i * 0.22, 0.11, sfxBus)); },
   };
+
   return {
     unlock,
     vol,
-    play(name) { if (vol.sfx && ctx && ctx.state === 'running') effects[name]?.(); },
-    mood(m) {
-      if (m === mood) return;
-      mood = m;
-      step = 0;
-      if (ctx && ctx.state === 'running') rain();
-    },
-    duck(value) { ducked = value; if (musicGain) musicGain.gain.value = level(); },
+    play(name) { if (vol.sfx && ctx && ctx.state === 'running' && effects[name]) effects[name](ctx.currentTime + 0.02); },
+    mood(m) { if (m !== mood) { mood = m; step = 0; } },
+    duck(value) { ducked = value; if (musicBus) musicBus.gain.value = musicLevel(); },
     set(kind, value) {
       vol[kind] = value;
-      if (kind === 'music' && musicGain) { musicGain.gain.value = level(); rain(); }
-      try { localStorage.setItem('volume', JSON.stringify(vol)); } catch {}
+      if (musicBus) { musicBus.gain.value = musicLevel(); sfxBus.gain.value = vol.sfx; }
+      try { localStorage.setItem('volume2', JSON.stringify(vol)); } catch {}
     },
   };
 })();

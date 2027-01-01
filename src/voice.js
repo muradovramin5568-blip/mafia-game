@@ -15,6 +15,8 @@ function canTalk(room, from, to) {
   }
   if (phase === 'defense') return room.trial?.accused === from.id;
   if (events.silenced(room, from)) return false;
+  // Söz növbəsində yalnız növbədəki oyunçu eşidilir
+  if (phase === 'day' && room.turn) return room.turn.order[room.turn.i] === from.id;
   return true;
 }
 

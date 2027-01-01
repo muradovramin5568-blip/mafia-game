@@ -151,22 +151,40 @@ function character(i, palette) {
   mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.14, 20), mat(skin, 0.6), 0, 1.51, 0, body);
   const collar = mesh(new THREE.TorusGeometry(0.083, 0.018, 8, 28), mat('#f2ede2', 0.55), 0, 1.47, 0, body);
   collar.rotation.x = Math.PI / 2;
+  // Qollar çiyindən fırlanan qruplardır ki, jest göstərə bilsinlər
+  const arms = [];
   for (const s of [-1, 1]) {
     ball(0.105, suit, s * 0.27, 1.32, 0, body, 1, 0.9, 0.85);
-    limb([s * 0.31, 1.31, 0], [s * 0.4, 1.02, 0.16], 0.078, suit, body);
-    limb([s * 0.4, 1.02, 0.16], [s * 0.2, 1.07, 0.46], 0.064, suit, body);
-    limb([s * 0.215, 1.066, 0.435], [s * 0.2, 1.07, 0.47], 0.056, mat('#f2ede2', 0.6), body);
-    ball(0.062, mat(skin, 0.6), s * 0.18, 1.072, 0.53, body, 0.95, 0.62, 1.25);
-    limb([s * 0.125, 1.068, 0.53], [s * 0.1, 1.062, 0.58], 0.018, mat(skin, 0.6), body);
+    const arm = new THREE.Group();
+    const at = (x, y, z) => [x - s * 0.31, y - 1.31, z];
+    arm.position.set(s * 0.31, 1.31, 0);
+    body.add(arm);
+    arms.push(arm);
+    limb(at(s * 0.31, 1.31, 0), at(s * 0.4, 1.02, 0.16), 0.078, suit, arm);
+    limb(at(s * 0.4, 1.02, 0.16), at(s * 0.2, 1.07, 0.46), 0.064, suit, arm);
+    limb(at(s * 0.215, 1.066, 0.435), at(s * 0.2, 1.07, 0.47), 0.056, mat('#f2ede2', 0.6), arm);
+    ball(0.062, mat(skin, 0.6), ...at(s * 0.18, 1.072, 0.53), arm, 0.95, 0.62, 1.25);
+    limb(at(s * 0.125, 1.068, 0.53), at(s * 0.1, 1.062, 0.58), 0.018, mat(skin, 0.6), arm);
     limb([s * 0.14, 0.56, 0], [s * 0.16, 0.55, 0.45], 0.1, lapel, root);
   }
+  // Göstərən qol: düz uzanmış, yalnız jest zamanı görünür
+  const pointer = new THREE.Group();
+  pointer.position.set(0.31, 1.31, 0);
+  pointer.visible = false;
+  body.add(pointer);
+  limb([0, 0, 0], [0, 0, 0.5], 0.07, suit, pointer);
+  limb([0, 0, 0.47], [0, 0, 0.53], 0.056, mat('#f2ede2', 0.6), pointer);
+  ball(0.058, mat(skin, 0.6), 0, 0, 0.6, pointer, 0.9, 0.8, 1.15);
+  limb([0, 0.01, 0.64], [0, 0.01, 0.76], 0.018, mat(skin, 0.6), pointer);
   const head = new THREE.Group();
   head.position.set(0, 1.72, 0.01);
   body.add(head);
   buildHead(i, skin, head);
+  const mouth = ball(0.034, mat('#2a0b0d', 0.6), 0, -0.095, 0.172, head, 1.2, 0.1, 0.5);
+  mouth.visible = false;
   const colors = [];
   body.traverse((o) => { if (o.isMesh) colors.push([o.material, o.material.color.clone()]); });
-  return { root, body, head, colors, dead: false };
+  return { root, body, head, arms, pointer, mouth, colors, dead: false, gesture: null };
 }
 
 function noiseTexture(base, spread, size = 256) {
@@ -236,12 +254,98 @@ function create() {
   const rim = new THREE.DirectionalLight('#5f7cff', 1.4);
   rim.position.set(-4, 4, -6);
   const accusedLight = new THREE.PointLight('#ff2a30', 0, 4, 1.5);
-  scene.add(hemi, lamp, front, rim, accusedLight);
+  const voiceLight = new THREE.PointLight('#ffd27a', 0, 3.5, 1.5);
+  scene.add(hemi, lamp, front, rim, accusedLight, voiceLight);
+  let speakerSpot = null; // söz növbəsində kamera bu tərəfə meyl edir
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.ShadowMaterial({ opacity: 0.45 }));
+  scene.background = new THREE.Color('#07060a');
+  scene.fog = new THREE.Fog('#07060a', 12, 30);
+
+  // Taxta döşəmə
+  const planks = noiseTexture('#3b2416', 0.2, 512);
+  const pg = planks.image.getContext('2d');
+  pg.fillStyle = 'rgba(0,0,0,.55)';
+  for (let x = 0; x < 512; x += 64) {
+    pg.fillRect(x, 0, 3, 512);
+    pg.fillRect(x, (x * 5) % 512, 64, 3);
+  }
+  planks.repeat.set(5, 5);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ map: planks, roughness: 0.55, metalness: 0.1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  // Otaq: divar, ay işığı düşən pəncərələr, pərdələr, divar çıraqları
+  const room = new THREE.Group();
+  scene.add(room);
+  mesh(new THREE.BoxGeometry(22, 9, 0.2), mat('#1a0f14', 0.95), 0, 4.5, -0.2, room);
+  mesh(new THREE.BoxGeometry(22, 1.3, 0.1), mat('#2a150b', 0.5), 0, 0.65, -0.05, room);
+  const moon = new THREE.MeshBasicMaterial({ color: '#31497c' });
+  const velvet = mat('#4a0b12', 0.8);
+  for (const x of [-4.2, 0, 4.2]) {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3.4), moon);
+    pane.position.set(x, 3.1, -0.08);
+    room.add(pane);
+    for (const dx of [-0.75, 0, 0.75]) mesh(new THREE.BoxGeometry(0.07, 3.5, 0.08), velvet, x + dx, 3.1, -0.04, room);
+    for (const y of [1.4, 2.55, 3.7, 4.8]) mesh(new THREE.BoxGeometry(1.57, 0.07, 0.08), velvet, x, y, -0.04, room);
+    for (const s of [-1, 1]) {
+      for (let f = 0; f < 3; f++) mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.4, 12), velvet, x + s * (0.98 + f * 0.19), 2.6, 0.06, room);
+    }
+  }
+  const glowMap = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25, 'rgba(255,255,255,.4)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const glows = [-2.1, 2.1, -6.3, 6.3].map((x) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: '#ff9a3c', blending: THREE.AdditiveBlending, depthWrite: false }));
+    sprite.position.set(x, 2.9, 0.25);
+    sprite.scale.set(1.5, 1.5, 1);
+    room.add(sprite);
+    return sprite;
+  });
+
+  // Lampadan masaya düşən işıq konusu
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 2.5, 4.6, 48, 1, true),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { color: { value: new THREE.Color('#ffcf8a') } },
+      vertexShader: 'varying float h; varying vec3 n; varying vec3 v; void main(){ h = uv.y; vec4 p = modelViewMatrix * vec4(position,1.0); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform vec3 color; varying float h; varying vec3 n; varying vec3 v; void main(){ float edge = pow(abs(dot(normalize(n), normalize(v))), 2.2); gl_FragColor = vec4(color, 0.085 * edge * smoothstep(0.0, 0.35, h) * (0.35 + h)); }',
+    }),
+  );
+  beam.position.set(0, TABLE_Y + 2.35, 0);
+  scene.add(beam);
+
+  // İşıqda uçuşan toz
+  const dustAt = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * 2.4;
+    dustAt.set([Math.cos(a) * r, TABLE_Y + 0.2 + Math.random() * 3, Math.sin(a) * r], i * 3);
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustAt, 3));
+  const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
+    map: glowMap, color: '#ffd9a0', size: 0.05, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  scene.add(dust);
+
+  // Kino kamerası: giriş uçuşu, yavaş hərəkət, dramatik yaxınlaşma
+  const base = { target: new THREE.Vector3(0, 0.95, 0), dir: new THREE.Vector3(0, 0.7, 1), distance: 9 };
+  const look = new THREE.Vector3(0, 0.95, 0);
+  let introAt = 0;
+  let sceneKey = '';
+  let closeUp = null; // { x, z, until }
+  let view = { cards: [], places: [], width: 600, height: 600, tall: false };
 
   let table = null;
   let shape = '';
@@ -249,6 +353,8 @@ function create() {
   const people = new Map(); // açar → personaj
   let data = null;
   let last = 0;
+  let lastRoom = null;
+  let knownDead = new Set();
 
   function release(object) {
     object.traverse((o) => {
@@ -273,24 +379,81 @@ function create() {
     return { x, z, turn: Math.atan2(-nx, -nz), front: s };
   }
 
-  // Bütün oturacaqlar kadra sığana qədər kameranı uzaqlaşdırır
+  // Bütün oturacaqlar kadra sığan əsas kamera mövqeyi
   function frame(points, aspect, tall) {
     camera.aspect = aspect;
-    const target = new THREE.Vector3(0, 0.95, 0);
-    const dir = new THREE.Vector3(0, tall ? 1.15 : 0.74, 1).normalize();
+    base.dir.set(0, tall ? 1.12 : 0.64, 1).normalize();
     let distance = 5;
     for (let i = 0; i < 60; i++) {
-      camera.position.copy(target).addScaledVector(dir, distance);
-      camera.lookAt(target);
+      camera.position.copy(base.target).addScaledVector(base.dir, distance);
+      camera.lookAt(base.target);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       const outside = points.some((p) => {
         const v = p.clone().project(camera);
-        return Math.abs(v.x) > (tall ? 0.86 : 0.9) || v.y > 0.8 || v.y < -0.84;
+        return Math.abs(v.x) > (tall ? 0.86 : 0.88) || v.y > 0.72 || v.y < -0.82;
       });
       if (!outside) break;
-      distance *= 1.05;
+      distance *= 1.04;
     }
+    base.distance = distance;
+  }
+
+  function moveCamera(now) {
+    const t = now / 1000;
+    const calm = data?.steady; // səsvermə və gecə seçimi zamanı düymələr tərpənməsin
+    const intro = Math.max(0, 1 - (now - introAt) / 3200) ** 3;
+    const near = closeUp && now < closeUp.until ? closeUp : null;
+    const swing = (calm ? 0 : Math.sin(t * 0.13) * (view.tall ? 0.035 : 0.09)) + intro * 0.9;
+    const spot = near ? null : speakerSpot;
+    const distance = base.distance * (1 + intro * 0.55) * (near ? 0.74 : spot ? 0.9 : 1) * (calm ? 1 : 1 + Math.sin(t * 0.21) * 0.012);
+    const want = near ? new THREE.Vector3(near.x * 0.55, 1.25, near.z * 0.55)
+      : spot ? new THREE.Vector3(spot.x * 0.28, 1.1, spot.z * 0.28) : base.target;
+    look.lerp(want, 0.06);
+    const dir = base.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), swing);
+    const position = look.clone().addScaledVector(dir, distance);
+    if (intro > 0 || !camera.userData.ready) camera.position.copy(position);
+    else camera.position.lerp(position, 0.07);
+    camera.userData.ready = true;
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+  }
+
+  // Lövhələr kamera ilə birlikdə hərəkət edir
+  function placeCards() {
+    const { cards, places, width, height, tall } = view;
+    cards.forEach((card, k) => {
+      const p = places[k];
+      const below = p.front > 0.45;
+      const v = new THREE.Vector3(p.x, below ? 1.05 : 2.08, p.z).project(camera);
+      const half = tall ? 40 : 60;
+      card.style.left = `${Math.min(width - half, Math.max(half, (v.x + 1) * 0.5 * width))}px`;
+      card.style.top = `${Math.min(height - (below ? 70 : 0), Math.max(below ? 0 : 60, (1 - v.y) * 0.5 * height))}px`;
+      card.classList.toggle('below', below);
+    });
+  }
+
+  // Səhnə başlığı: "Gecə 1", "Səsvermə" və s.
+  let pending = 0;
+  // Eyni yeniləmədə açılan kartı görmək üçün bir an gözləyirik
+  function caption(box, text) {
+    clearTimeout(pending);
+    pending = setTimeout(() => showCaption(box, text), 120);
+  }
+  function showCaption(box, text) {
+    // Rol kartı və ya ölüm səhnəsi açıqdırsa, başlıq onlar bağlanandan sonra göstərilir
+    if (document.querySelector('#reveal:not(.hidden), #verdict:not(.hidden)')) {
+      pending = setTimeout(() => showCaption(box, text), 300);
+      return;
+    }
+    box.querySelector('.cine')?.remove();
+    const node = document.createElement('div');
+    node.className = 'cine';
+    const title = document.createElement('span');
+    title.textContent = text;
+    node.append(title);
+    node.addEventListener('animationend', (e) => { if (e.target === node) node.remove(); });
+    box.append(node);
   }
 
   // box: konteyner; cards: oyunçu lövhələri (seats ilə eyni sıra)
@@ -366,28 +529,33 @@ function create() {
     rim.color.set(day ? '#ff9a55' : '#5f7cff');
     lamp.intensity = day ? 70 : 95;
 
-    frame(places.flatMap((p) => [new THREE.Vector3(p.x, 2.25, p.z), new THREE.Vector3(p.x, 0.45, p.z)]), width / height, tall);
+    const speaking = seats.findIndex((s) => s.speaker);
+    // Öz növbənizdə kamera tərpənmir
+    speakerSpot = speaking >= 0 && !seats[speaking].me ? places[speaking] : null;
 
-    // Lövhələr: arxadakılarda baş üstündə, öndəkilərdə aşağıda
-    const project = (x, y, z) => {
-      const v = new THREE.Vector3(x, y, z).project(camera);
-      return [(v.x + 1) * 0.5 * width, (1 - v.y) * 0.5 * height];
-    };
-    cards.forEach((card, k) => {
-      const p = places[k];
-      const below = p.front > 0.45;
-      const [x, y] = project(p.x, below ? 1.05 : 2.08, p.z);
-      const half = tall ? 40 : 60;
-      card.style.left = `${Math.min(width - half, Math.max(half, x))}px`;
-      card.style.top = `${y}px`;
-      card.classList.toggle('below', below);
-    });
-    draw(performance.now());
+    frame(places.flatMap((p) => [new THREE.Vector3(p.x, 2.25, p.z), new THREE.Vector3(p.x, 0.45, p.z)]), width / height, tall);
+    view = { cards, places, width, height, tall };
+    room.position.z = -(rz + 4.2);
+
+    const now = performance.now();
+    // Yeni otaqda giriş uçuşu; yeni ölümdə yaxın plan
+    if (info.room !== lastRoom) { lastRoom = info.room; introAt = now; camera.userData.ready = false; knownDead = new Set(); }
+    const dead = seats.map((s, k) => (s.dead ? k : -1)).filter((k) => k >= 0);
+    const fresh = dead.find((k) => !knownDead.has(seats[k].id));
+    knownDead = new Set(dead.map((k) => seats[k].id));
+    const focusSeat = accused >= 0 && info.scene !== sceneKey ? accused : fresh;
+    if (focusSeat !== undefined && focusSeat >= 0) closeUp = { x: places[focusSeat].x, z: places[focusSeat].z, until: now + 3500 };
+    if (info.scene !== sceneKey) {
+      sceneKey = info.scene;
+      if (info.title) caption(box, info.title);
+    }
+    draw(now);
   }
 
   function draw(now) {
     const t = now / 1000;
     const focus = data?.focus != null ? [...people.values()].find((p) => p.seat.id === data.focus) : null;
+    let lit = null;
     for (const p of people.values()) {
       let yaw = Math.sin(t * 0.35 + p.phase) * 0.22;
       let pitch = Math.sin(t * 0.5 + p.phase * 2) * 0.04;
@@ -396,11 +564,60 @@ function create() {
         const want = Math.atan2(focus.root.position.x - p.root.position.x, focus.root.position.z - p.root.position.z) - p.turn;
         yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(want), Math.cos(want))));
       }
+      // Danışan: ağız açılıb-yumulur, baş tərpənir, qollar azca canlanır
+      const talking = !p.dead && !!window.isTalking?.(p.seat.id);
+      if (talking) {
+        pitch += Math.sin(t * 6.5 + p.phase) * 0.07;
+        yaw += Math.sin(t * 1.9 + p.phase) * 0.18;
+        lit = p;
+      }
+      p.mouth.visible = talking;
+      if (talking) p.mouth.scale.y = 0.18 + Math.abs(Math.sin(t * 11 + p.phase) * Math.sin(t * 7)) * 0.55;
+
+      let lift = 0;
+      let bounce = 0;
+      let spread = 0;
+      let sway = talking ? -Math.max(0, Math.sin(t * 2.3 + p.phase)) * 0.16 : 0;
+      let point = null;
+      const g = p.gesture;
+      if (g && (p.dead || now > g.until)) p.gesture = null;
+      else if (g) {
+        const age = (now - g.from) / 1000;
+        if (g.type === 'knock') { lift = -Math.abs(Math.sin(age * 10)) * 0.5; pitch += 0.1; }
+        else if (g.type === 'laugh') { pitch = -0.28 + Math.sin(age * 20) * 0.07; bounce = Math.abs(Math.sin(age * 20)) * 0.022; p.mouth.visible = true; p.mouth.scale.y = 0.75; }
+        else if (g.type === 'shrug') { spread = Math.min(1, age * 5); yaw = Math.sin(age * 3) * 0.15; }
+        else if (g.type === 'point') point = [...people.values()].find((x) => x.seat.id === g.to);
+      }
+      p.pointer.visible = !!point;
+      p.arms[1].visible = !point;
+      if (point) {
+        // Hədəfin sinəsinə tuşlanır (bədənin yerli koordinatlarında)
+        const aim = point.root.position.clone().setY(1.4);
+        p.root.updateMatrixWorld(true);
+        p.body.worldToLocal(aim);
+        p.pointer.lookAt(p.body.localToWorld(aim.clone()));
+        yaw = Math.max(-1.2, Math.min(1.2, Math.atan2(aim.x, aim.z)));
+      }
+      p.arms.forEach((arm, side) => {
+        const s = side ? 1 : -1;
+        arm.rotation.x += (lift + (side ? sway : 0) - spread * 0.35 - arm.rotation.x) * 0.5;
+        arm.rotation.z += (s * spread * 0.4 - arm.rotation.z) * 0.4;
+        arm.position.y = 1.31 + spread * 0.05;
+      });
+      p.root.position.y = bounce;
+
       p.head.rotation.y += (yaw - p.head.rotation.y) * 0.12;
       p.head.rotation.x += (pitch - p.head.rotation.x) * 0.12;
       p.body.rotation.x = p.dead ? 0.1 : 0;
       p.body.scale.z = p.dead ? 1 : 1 + Math.sin(t * 1.7 + p.phase) * 0.012;
     }
+    voiceLight.intensity = lit ? 5 : 0;
+    if (lit) voiceLight.position.set(lit.root.position.x * 0.8, 2.3, lit.root.position.z * 0.8);
+    glows.forEach((g, i) => g.scale.setScalar(1.5 + Math.sin(t * 9 + i * 2) * 0.07 + Math.sin(t * 23 + i) * 0.05));
+    dust.rotation.y = t * 0.03;
+    dust.position.y = Math.sin(t * 0.4) * 0.08;
+    moveCamera(now);
+    placeCards();
     renderer.render(scene, camera);
   }
 
@@ -414,7 +631,13 @@ function create() {
     draw(now);
   });
 
-  return { canvas, layout };
+  function gesture(from, type, to) {
+    const person = [...people.values()].find((p) => p.seat.id === from);
+    const now = performance.now();
+    if (person && !person.dead) person.gesture = { type, to, from: now, until: now + (type === 'point' ? 3000 : 2200) };
+  }
+
+  return { canvas, layout, gesture };
 }
 
 let stage = null;

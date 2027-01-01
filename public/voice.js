@@ -5,6 +5,39 @@ const Voice = (() => {
   let muted = false;
   let joining = false;
   const peers = new Map(); // playerId → { pc, cid, sender, audio, link, queue }
+  const meters = new Map(); // playerId → { analyser, source, data }
+  let ears = null;
+
+  // Səsin gücünü ölçür: kim danışırsa, personajı canlanır
+  function listen(id, media) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ears ??= new AC();
+    ears.resume().catch(() => {});
+    meters.get(id)?.source.disconnect();
+    const source = ears.createMediaStreamSource(media);
+    const analyser = ears.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    meters.set(id, { analyser, source, data: new Uint8Array(analyser.fftSize) });
+  }
+  function unlisten(id) {
+    meters.get(id)?.source.disconnect();
+    meters.delete(id);
+  }
+  setInterval(() => {
+    if (!stream || !state) return;
+    for (const [id, m] of meters) {
+      const mine = id === state.me.id;
+      // Özünüz: mikrofon bağlıdırsa və ya başqaları var, amma sizi eşitmirsə, göstərilmir
+      const unheard = state.voice?.members.length > 1 && !state.voice.links.some((l) => l.send);
+      if (mine ? muted || unheard : peers.get(id)?.audio.muted) continue;
+      m.analyser.getByteTimeDomainData(m.data);
+      let sum = 0;
+      for (const v of m.data) sum += ((v - 128) / 128) ** 2;
+      if (Math.sqrt(sum / m.data.length) > 0.04) talking(id, 350);
+    }
+  }, 100);
 
   const track = () => stream?.getAudioTracks()[0] ?? null;
   const signal = (to, data) => socket.emit('voice.signal', { to, data });
@@ -13,6 +46,7 @@ const Voice = (() => {
     const peer = peers.get(id);
     if (!peer) return;
     peers.delete(id);
+    unlisten(id);
     peer.pc.close();
     peer.audio.remove();
   }
@@ -35,6 +69,7 @@ const Voice = (() => {
     pc.ontrack = (e) => {
       audio.srcObject = new MediaStream([e.track]);
       audio.play().catch(() => {});
+      listen(id, audio.srcObject);
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' && peers.get(id) === peer) { close(id); setTimeout(sync, 2000); }
@@ -108,11 +143,13 @@ const Voice = (() => {
     }
     muted = false;
     Sound.duck(true);
+    listen(state.me.id, stream);
     send('voice.join', {}, (res) => { if (!res.ok) stop(false); });
   }
 
   function stop(tell = true) {
     for (const id of [...peers.keys()]) close(id);
+    for (const id of [...meters.keys()]) unlisten(id);
     stream?.getTracks().forEach((x) => x.stop());
     stream = null;
     Sound.duck(false);

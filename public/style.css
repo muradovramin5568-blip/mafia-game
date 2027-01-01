@@ -380,3 +380,24 @@ input[type=range] { padding: 0; accent-color: var(--red2); max-width: 220px; }
   .players.d3 .player { min-width: 58px; max-width: 86px; padding: 3px 5px; }
   .players.d3 .pname { font-size: .7rem; }
 }
+
+/* ===== Kino effektləri ===== */
+.players.d3 { overflow: hidden; border-radius: 18px; background: #07060a; box-shadow: 0 18px 50px #000c; }
+.players.d3::before, .players.d3::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.players.d3::after { background: radial-gradient(ellipse at 50% 48%, transparent 48%, rgba(0,0,0,.72) 100%), linear-gradient(#000 0, transparent 9%, transparent 91%, #000 100%); }
+.players.d3::before { opacity: .09; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); animation: grain .5s steps(4) infinite; }
+@keyframes grain { 25% { background-position: 40px -30px; } 50% { background-position: -20px 50px; } 75% { background-position: 60px 20px; } }
+.cine { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: flex; align-items: center; justify-content: center; animation: cine-life 2.6s ease forwards; }
+.cine::before, .cine::after { content: ''; position: absolute; left: 0; right: 0; height: 11%; background: #000; animation: cine-bar 2.6s ease forwards; }
+.cine::before { top: 0; }
+.cine::after { bottom: 0; }
+.cine span { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.6rem, 7vw, 3rem); letter-spacing: .28em; text-transform: uppercase; text-align: center; color: #f3dfb0; text-shadow: 0 0 22px #000, 0 2px 4px #000; animation: cine-text 2.6s ease forwards; }
+@keyframes cine-life { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cine-bar { 0% { scale: 1 0; } 18%, 82% { scale: 1 1; } 100% { scale: 1 0; } }
+@keyframes cine-text { 0% { opacity: 0; letter-spacing: .6em; } 25%, 75% { opacity: 1; } 100% { opacity: 0; letter-spacing: .18em; } }
+@media (prefers-reduced-motion: reduce) { .players.d3::before, .cine { display: none; } }
+
+/* Söz növbəsi, danışan oyunçu, jestlər */
+.player.speaker { box-shadow: 0 0 0 2px var(--gold), 0 0 22px #d4af37aa; }
+.player.talking { box-shadow: 0 0 0 2px #7dffa0, 0 0 18px #7dffa0aa; }
+.fly.gest { font-size: 1.15rem; font-weight: 700; white-space: nowrap; text-shadow: 0 2px 8px #000, 0 0 4px #000; }

@@ -16,18 +16,19 @@ const voice = require('./voice');
 const MAX_SPECTATORS = 20;
 const MAX_ROUNDS = 30;
 const REACTIONS = ['😂', '🤔', '👀', '😱', '👏', '🔪'];
+const GESTURES = ['point', 'knock', 'laugh', 'shrug'];
 const DEFAULT_TIMES = {
-  nightMin: 8000, night: 60000, result: 6000, confirm: 5000, botMin: 2000, botMax: 7000, defense: 30000, questions: 45000, verdict: 30000,
+  nightMin: 8000, night: 60000, result: 6000, confirm: 5000, turn: 30000, botMin: 2000, botMax: 7000, defense: 30000, questions: 45000, verdict: 30000,
   lobbyGrace: 300000, hostGrace: 30000, restore: 45000,
 };
 const DEFAULT_SETTINGS = {
   preset: 'extended', day: 180, vote: 60, voteChange: false, tie: 'none', tournament: 0,
-  trial: false, evidence: false, missions: false, events: false, story: false, voice: false,
+  trial: false, evidence: false, missions: false, events: false, story: false, voice: false, turns: false,
 };
 const SETTING_VALUES = {
   preset: ['classic', 'extended'], day: [60, 120, 180, 300], vote: [30, 60, 90], voteChange: [true, false],
   tie: ['none', 'revote', 'random'], tournament: [0, 3, 5],
-  trial: [true, false], evidence: [true, false], missions: [true, false], events: [true, false], story: [true, false], voice: [true, false],
+  trial: [true, false], evidence: [true, false], missions: [true, false], events: [true, false], story: [true, false], voice: [true, false], turns: [true, false],
 };
 const LIVE = ['night', 'day', 'vote', 'defense', 'questions', 'verdict', 'result'];
 const BOT_NAMES = ['Elvin', 'Sevda', 'Murad', 'Aynur', 'Tofiq', 'Lalə', 'Vüsal', 'Nərmin', 'Emin', 'Zəhra', 'Kənan', 'Fidan'];
@@ -72,6 +73,7 @@ class Room {
     this.lastSaved = null;
     this.lastGuarded = null;
     this.lastVote = null;
+    this.turn = null;         // söz növbəsi: { order, i }
     this.candidates = null;   // təkrar səsvermə namizədləri
     this.shortened = false;
     this.winner = null;
@@ -105,7 +107,7 @@ class Room {
     if (!this.deadline) return;
     const left = Math.max(0, this.deadline - Date.now());
     const next = {
-      night: 'resolveNight', day: 'startVote', vote: 'resolveVote', result: 'startNight',
+      night: 'resolveNight', day: this.turn ? 'nextTurn' : 'startVote', vote: 'resolveVote', result: 'startNight',
       defense: 'startQuestions', questions: 'startVerdict', verdict: 'resolveVerdict',
     }[this.phase];
     if (!next) return;
@@ -310,6 +312,45 @@ class Room {
   }
 
   touch(p) { p.missed = 0; p.afk = false; }
+
+  // ---------- jestlər ----------
+  gesture(p, type, targetId) {
+    if (!GESTURES.includes(type)) fail('err.target');
+    if (this.phase === 'night' || p.spectator || (!p.alive && this.phase !== 'ended')) fail('err.now');
+    let to = null;
+    if (type === 'point') {
+      const t = this.player(targetId);
+      if (!t || t === p || t.left) fail('err.target');
+      to = t.id;
+    }
+    const now = Date.now();
+    if (now - (p.lastGesture || 0) < 1500) fail('err.slow');
+    p.lastGesture = now;
+    this.touch(p);
+    return { from: p.id, type, to };
+  }
+
+  // ---------- söz növbəsi ----------
+  speaker() { return this.phase === 'day' && this.turn ? this.player(this.turn.order[this.turn.i]) : null; }
+  // Növbəti danışa bilən oyunçuya keçir; qalmayıbsa səsvermə başlayır
+  nextTurn() {
+    if (this.phase !== 'day' || !this.turn) return;
+    const turn = this.turn;
+    while (++turn.i < turn.order.length) {
+      if (!this.canSpeak(this.player(turn.order[turn.i]))) continue;
+      this.deadline = Date.now() + this.times.turn * events.dayFactor(this);
+      this.schedule();
+      return;
+    }
+    this.turn = null;
+    this.startVote();
+  }
+  canSpeak(p) { return !!p && p.alive && !p.afk && (p.bot || p.connected) && !events.silenced(this, p); }
+  turnDone(p) {
+    if (this.speaker() !== p) fail('err.now');
+    this.touch(p);
+    this.nextTurn();
+  }
 
   // ---------- atılan əşyalar ----------
   throwItem(p, targetId, item) {
@@ -622,11 +663,17 @@ class Room {
     this.candidates = null;
     this.enter('day', (this.times.day ?? this.settings.day * 1000) * events.dayFactor(this));
     this.log('log.day', { n: this.round }, 'phase');
-    this.schedule();
+    this.turn = null;
+    if (!this.settings.turns) { this.schedule(); return; }
+    // Hər raund başqa oyunçu başlayır
+    const order = this.alive().map((p) => p.id);
+    order.push(...order.splice(0, (this.round - 1) % order.length));
+    this.turn = { order, i: -1 };
+    this.nextTurn();
   }
 
   readyToVote(p) {
-    if (this.phase !== 'day' || !p.alive) fail('err.now');
+    if (this.phase !== 'day' || !p.alive || this.turn) fail('err.now');
     this.skip.add(p.id);
     this.touch(p);
     this.advanceIfComplete();
@@ -634,6 +681,7 @@ class Room {
 
   startVote() {
     if (!['day', 'vote'].includes(this.phase)) return;
+    this.turn = null;
     this.votes = new Map();
     this.shortened = false;
     this.enter('vote', this.times.vote ?? this.settings.vote * 1000);
@@ -787,7 +835,8 @@ class Room {
     if (this.phase === 'night') {
       if (Date.now() >= this.minNightAt - 5 && need.filter((p) => this.isActor(p) || this.picks.has(p.id)).every((p) => this.picks.has(p.id))) this.resolveNight();
     } else if (this.phase === 'day') {
-      if (need.length && need.every((p) => this.skip.has(p.id))) this.startVote();
+      if (this.turn) { if (!this.speaker()?.alive) this.nextTurn(); }
+      else if (need.length && need.every((p) => this.skip.has(p.id))) this.startVote();
     } else if (this.phase === 'questions') {
       if (need.length && need.every((p) => this.skip.has(p.id))) this.startVerdict();
     } else if (this.phase === 'verdict') {
@@ -832,6 +881,7 @@ class Room {
     this.deadline = null;
     this.winner = winner;
     this.trial = null;
+    this.turn = null;
     this.log(`log.win.${winner}`, {}, 'win');
     const results = this.players.map((p) => ({
       id: p.id, pid: p.pid, name: p.name, role: p.role, bot: p.bot, roleName: this.customOf(p)?.name ?? null,
@@ -867,6 +917,7 @@ class Room {
       // Ölənlər və izləyicilər canlı müzakirəyə qarışa bilməz
       if (dead && !ended && this.phase !== 'lobby') fail('err.deadTalk');
       if (this.phase === 'defense' && this.trial.accused !== p.id) fail('err.defense');
+      if (this.speaker() && this.speaker() !== p) fail('err.turn');
       if (['day', 'vote', 'questions', 'verdict'].includes(this.phase) && events.silenced(this, p)) fail('err.silenced');
     } else if (channel === 'mafia') {
       if (p.spectator || !p.alive || !MAFIA_TEAM.includes(p.role) || ended) fail('err.now');
@@ -894,10 +945,11 @@ class Room {
   // ---------- botlar (AI personajlar) ----------
   scheduleBots() {
     if (!['night', 'day', 'vote', 'defense', 'questions', 'verdict'].includes(this.phase)) return;
-    for (const bot of this.alive().filter((p) => p.bot)) {
+    const turn = this.turn?.i;
+    for (const bot of this.alive().filter((p) => p.bot && (!this.speaker() || this.speaker() === p))) {
       const ms = this.times.botMin + crypto.randomInt(Math.max(1, this.times.botMax - this.times.botMin));
       const phase = this.phase;
-      this.later(ms, () => { if (this.phase === phase && bot.alive) this.botAct(bot); });
+      this.later(ms, () => { if (this.phase === phase && this.turn?.i === turn && bot.alive) this.botAct(bot); });
     }
   }
 
@@ -925,7 +977,7 @@ class Room {
 
   // Adı çəkilən bot cavab verir
   botsHear(from, text) {
-    if (!['day', 'vote', 'defense', 'questions', 'verdict'].includes(this.phase)) return;
+    if (!['day', 'vote', 'defense', 'questions', 'verdict'].includes(this.phase) || this.speaker()) return;
     const said = text.toLocaleLowerCase('az');
     const bot = this.alive().find((b) => b.bot && said.includes(b.name.replace('🤖 ', '').toLocaleLowerCase('az')));
     if (!bot || (this.phase === 'defense' && this.trial.accused !== bot.id)) return;
@@ -961,11 +1013,12 @@ class Room {
         if (t) this.nightAction(bot, t.id, t2?.id);
       } else if (this.phase === 'day') {
         const chance = { aggressive: 80, quiet: 15, logical: 55, joker: 60 }[bot.persona] ?? 30;
-        if (crypto.randomInt(100) < chance) {
+        if (this.turn || crypto.randomInt(100) < chance) {
           const who = ai.suspect(this, bot, others.filter((p) => !MAFIA_TEAM.includes(bot.role) || !MAFIA_TEAM.includes(p.role)));
           this.botSay(bot, 'day', { name: who?.name ?? '' });
         }
-        this.readyToVote(bot);
+        if (this.turn) this.nextTurn();
+        else this.readyToVote(bot);
       } else if (this.phase === 'vote' && !this.votes.has(bot.id)) {
         let pool = others.filter((p) => !this.candidates || this.candidates.includes(p.id));
         if (MAFIA_TEAM.includes(bot.role)) pool = pool.filter((p) => !MAFIA_TEAM.includes(p.role));
@@ -1052,6 +1105,12 @@ class Room {
       },
       channels,
       candidates: this.candidates,
+      turn: this.speaker() && {
+        speaker: this.turn.order[this.turn.i],
+        no: this.turn.i + 1,
+        total: this.turn.order.length,
+        next: this.turn.order.slice(this.turn.i + 1).find((id) => this.canSpeak(this.player(id))) ?? null,
+      },
       news: this.news,
       lastVote: this.lastVote,
       winner: this.winner,
@@ -1095,4 +1154,4 @@ class Room {
   }
 }
 
-module.exports = { Room, REACTIONS, DEFAULT_SETTINGS };
+module.exports = { Room, REACTIONS, GESTURES, DEFAULT_SETTINGS };

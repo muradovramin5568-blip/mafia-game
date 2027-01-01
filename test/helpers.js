@@ -9,7 +9,7 @@ const { createServer } = require('../server');
 const { createStore } = require('../src/store');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const times = { nightMin: 30, night: 20000, day: 20000, vote: 20000, result: 40, confirm: 300, botMin: 10, botMax: 60, defense: 20000, questions: 20000, verdict: 20000, lobbyGrace: 3000, hostGrace: 150, restore: 3000 };
+const times = { nightMin: 30, night: 20000, day: 20000, vote: 20000, result: 40, confirm: 300, turn: 20000, botMin: 10, botMax: 60, defense: 20000, questions: 20000, verdict: 20000, lobbyGrace: 3000, hostGrace: 150, restore: 3000 };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mafia-'));
 const sockets = [];
 

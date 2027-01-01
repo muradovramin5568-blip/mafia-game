@@ -673,3 +673,25 @@ for (const [code, extra] of Object.entries({
   "ai.joker.question.2": "{name}, confess: was it you?"
  }
 })) Object.assign(I18N[code], extra);
+
+// Söz növbəsi və jestlər
+for (const [code, extra] of Object.entries({
+  az: {
+    'set.turns': '🎤 Söz növbəsi', 'turn.you': '🎤 Söz sizindir!', 'turn.now': '🎤 {name} danışır',
+    'turn.next': 'Növbəti: {name}', 'turn.count': '{a} / {b}', 'turn.done': '✅ Bitirdim', 'err.turn': 'İndi sizin növbəniz deyil.',
+    'gest.point': 'Barmaqla göstər', 'gest.knock': 'Masaya vur', 'gest.laugh': 'Gül', 'gest.shrug': 'Çiyin çək',
+    'gest.hint': 'Göstərmək istədiyiniz oyunçunun 👉 düyməsinə basın.',
+  },
+  tr: {
+    'set.turns': '🎤 Söz sırası', 'turn.you': '🎤 Söz sizde!', 'turn.now': '🎤 {name} konuşuyor',
+    'turn.next': 'Sıradaki: {name}', 'turn.count': '{a} / {b}', 'turn.done': '✅ Bitirdim', 'err.turn': 'Şu an sıra sizde değil.',
+    'gest.point': 'Parmakla göster', 'gest.knock': 'Masaya vur', 'gest.laugh': 'Gül', 'gest.shrug': 'Omuz silk',
+    'gest.hint': 'Göstermek istediğiniz oyuncunun 👉 düğmesine basın.',
+  },
+  en: {
+    'set.turns': '🎤 Speaking turns', 'turn.you': '🎤 You have the floor!', 'turn.now': '🎤 {name} is speaking',
+    'turn.next': 'Next: {name}', 'turn.count': '{a} / {b}', 'turn.done': '✅ Done', 'err.turn': 'It is not your turn.',
+    'gest.point': 'Point', 'gest.knock': 'Bang the table', 'gest.laugh': 'Laugh', 'gest.shrug': 'Shrug',
+    'gest.hint': 'Press 👉 on the player you want to point at.',
+  },
+})) Object.assign(I18N[code], extra);

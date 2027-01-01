@@ -544,6 +544,81 @@ const tests = {
     assert.ok(!k.state.voice.members.includes(id(s2)));
     await srv.close();
   },
+
+  async 'söz növbəsi: yalnız növbədəki danışır və eşidilir'() {
+    const srv = await boot(tmp());
+    const { cs, room } = await game(srv, FIVE, { turns: true, voice: true });
+    for (const c of cs) await c.ok('voice.join');
+    await night(standard(cs));
+    assert.equal(room.phase, 'day');
+    const find = (pid_) => cs.find((c) => id(c) === pid_);
+    const total = cs[0].state.turn.total;
+    const heard = [];
+    for (let n = 1; n <= total; n++) {
+      await sleep(20);
+      const turn = cs[0].state.turn;
+      assert.equal(turn.no, n);
+      const speaker = find(turn.speaker);
+      const other = cs.find((c) => c !== speaker && room.player(id(c)).alive);
+      heard.push(turn.speaker);
+      assert.ok(speaker.state.voice.links.some((l) => l.send), 'danışan eşidilir');
+      assert.ok(other.state.voice.links.every((l) => !l.send), 'qalanlar susur');
+      await other.no('chat', { text: 'mən də' }, 'err.turn');
+      await other.no('turn.done', {}, 'err.now');
+      await other.no('skipday', {}, 'err.now');
+      await speaker.ok('chat', { text: `sözüm ${n}` });
+      await speaker.ok('turn.done');
+    }
+    await sleep(30);
+    assert.equal(new Set(heard).size, total);
+    assert.equal(room.phase, 'vote');
+    assert.equal(cs[0].state.turn, null);
+    await srv.close();
+  },
+
+  async 'söz növbəsi: vaxt bitəndə və danışan çıxanda keçir, botlar dayanmır'() {
+    const srv = await boot(tmp(), { times: { ...require('./helpers').times, turn: 150 } });
+    const { cs, room } = await game(srv, FIVE, { turns: true });
+    await night(standard(cs));
+    const first = room.turn.i;
+    await sleep(250);
+    assert.ok(room.turn === null || room.turn.i > first, 'vaxt bitəndə növbə keçir');
+    await sleep(900);
+    assert.equal(room.phase, 'vote');
+    await srv.close();
+
+    const r = new Room('1', { times: { ...require('./helpers').times, turn: 20000 } });
+    const host = r.addPlayer('Host');
+    for (let i = 0; i < 4; i++) r.addBot(host);
+    r.setSetting(host, 'turns', true);
+    r.round = 1;
+    r.players.forEach((p, i) => Object.assign(p, { role: ['sakin', 'mafia', 'komissar', 'hekim', 'sakin'][i] }));
+    r.phase = 'night';
+    r.startDay();
+    assert.equal(r.speaker(), host);
+    r.leave(host);
+    assert.notEqual(r.speaker(), host, 'danışan çıxanda növbə keçir');
+    await sleep(600);
+    assert.equal(r.turn, null, 'botlar öz növbələrini bitirir');
+    r.destroy();
+  },
+
+  async 'jestlər: icazə, hədəf və tezlik'() {
+    const srv = await boot(tmp());
+    const { cs, room } = await game(srv);
+    const [m, k, h, s1] = cs;
+    await m.no('gesture', { type: 'knock' }, 'err.now');
+    await night(standard(cs));
+    await k.ok('gesture', { type: 'point', target: id(m) });
+    await sleep(20);
+    assert.deepEqual(h.events.gesture, { from: id(k), type: 'point', to: id(m) });
+    await k.no('gesture', { type: 'knock' }, 'err.slow');
+    await h.no('gesture', { type: 'point', target: id(h) }, 'err.target');
+    await h.no('gesture', { type: 'dance' }, 'err.target');
+    const dead = cs.find((c) => !room.player(id(c)).alive);
+    await dead.no('gesture', { type: 'laugh' }, 'err.now');
+    await srv.close();
+  },
 };
 
 (async () => {

@@ -1,12 +1,13 @@
 'use strict';
 // Yeni nəsil mexanikaların interfeysi (bütün qaydalar serverdə icra olunur)
-const NEXT_GEN = ['trial', 'evidence', 'missions', 'events', 'story', 'voice'];
+const NEXT_GEN = ['turns', 'voice', 'trial', 'evidence', 'missions', 'events', 'story'];
 const TRIAL = ['defense', 'questions', 'verdict'];
 const ABILITY_COST = { none: 0, check: 3, protect: 3, shoot: 3, block: 2, guard: 2, track: 2 };
 const PASSIVE_COST = { none: 0, armor: 2, double: 2 };
 const ROLE_ICONS = ['🧙', '🕯️', '🎭', '🔮', '⚗️', '🏹', '🐺', '🦉', '🧿', '⚓'];
 const THROWS = { tomato: '🍅', rose: '🌹', egg: '🥚', heart: '❤️', clown: '🤡' };
-let armed = null; // atmaq üçün seçilmiş əşya
+const GESTURES = { point: '👉', knock: '✊', laugh: '🤣', shrug: '🤷' };
+let armed = null; // atmaq üçün seçilmiş əşya və ya "point"
 
 // ---------- rollar ----------
 const customRole = (r) => state?.customRoles?.find((c) => c.key === r);
@@ -148,10 +149,33 @@ function renderThrows(box) {
     });
     box.append(b);
   }
+  box.append(el('span', 'sep'));
+  for (const [type, emoji] of Object.entries(GESTURES)) {
+    const b = button(emoji, `emoji gesture${armed === type ? ' on' : ''}`, () => {
+      if (type !== 'point') return send('gesture', { type });
+      armed = armed === type ? null : type;
+      $('reactions').replaceChildren();
+      renderReactions();
+      renderPlayers();
+      if (armed) toast(t('gest.hint'));
+    });
+    b.title = t(`gest.${type}`);
+    b.setAttribute('aria-label', b.title);
+    box.append(b);
+  }
 }
 function throwButton(p) {
   const s = state;
   if (!armed || p.id === s.me.id || p.left || s.phase === 'night' || s.me.spectator || (!s.me.alive && s.phase !== 'ended')) return null;
+  if (armed === 'point') {
+    // Bir dəfə göstərəndən sonra düymələr yığışır
+    return button(GESTURES.point, 'act throw-at', () => send('gesture', { type: 'point', target: p.id }, () => {
+      armed = null;
+      $('reactions').replaceChildren();
+      renderReactions();
+      renderPlayers();
+    }));
+  }
   return button(THROWS[armed], 'act throw-at', () => send('throw', { target: p.id, item: armed }));
 }
 const cardOf = (id) => document.querySelector(`.player[data-id="${CSS.escape(id)}"]`);
@@ -168,6 +192,20 @@ socket.on('thrown', ({ from, to, emoji }) => {
   Sound.play('message');
   setTimeout(() => { cardOf(to)?.classList.add('hit'); }, 650);
   setTimeout(() => { fly.remove(); cardOf(to)?.classList.remove('hit'); }, 1500);
+});
+
+// ---------- jestlər ----------
+socket.on('gesture', ({ from, type, to }) => {
+  window.Table3D?.gesture(from, type, to);
+  const source = cardOf(from)?.getBoundingClientRect();
+  if (!source) return;
+  // 3D söndürülübsə də hamı jesti görsün
+  const name = to ? ` ${state.players.find((p) => p.id === to)?.name ?? ''}` : '';
+  const fly = el('div', 'fly gest', `${GESTURES[type]}${name}`);
+  fly.style.left = `${source.left + source.width / 2}px`;
+  fly.style.top = `${source.top + 10}px`;
+  document.body.append(fly);
+  setTimeout(() => fly.remove(), 1800);
 });
 
 // ---------- xüsusi rollar ----------

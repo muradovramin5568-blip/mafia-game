@@ -54,7 +54,7 @@ let channel = 'main';
 let panel = null;
 let revealTimer;
 let verdictTimer;
-let narrator = (() => { try { return localStorage.getItem('narrator') !== '0'; } catch { return true; } })();
+let narrator = (() => { try { return localStorage.getItem('narrator') === '1'; } catch { return false; } })();
 let toastTimer;
 
 function el(tag, cls, text) {
@@ -99,6 +99,14 @@ async function copy(text) {
   }
   toast(t('msg.copied'));
 }
+
+// ---------- danışanlar (səs və ya yeni mesaj) ----------
+const talkUntil = new Map();
+function talking(id, ms) { talkUntil.set(id, Math.max(talkUntil.get(id) || 0, performance.now() + ms)); }
+window.isTalking = (id) => (talkUntil.get(id) || 0) > performance.now();
+setInterval(() => {
+  for (const card of document.querySelectorAll('.player[data-id]')) card.classList.toggle('talking', window.isTalking(card.dataset.id));
+}, 150);
 
 // ---------- profil və qoşulma ----------
 function setProfile(p) {
@@ -178,7 +186,19 @@ socket.on('state', (s) => {
   prev = state;
   state = s;
   endsAt = s.timeLeft === null ? null : Date.now() + s.timeLeft;
-  if (!prev || prev.phase !== s.phase || prev.round !== s.round) { phaseTotal = s.timeLeft || 0; firstPick = null; }
+  if (!prev || prev.phase !== s.phase || prev.round !== s.round || prev.turn?.no !== s.turn?.no) { phaseTotal = s.timeLeft || 0; firstPick = null; }
+  if (s.turn && s.turn.speaker === s.me.id && prev?.turn?.speaker !== s.me.id) {
+    toast(t('turn.you'));
+    navigator.vibrate?.(200);
+  }
+  // Yazılı mesaj da personajı "danışdırır"
+  if (prev) {
+    const seen = prev.chat.at(-1)?.n ?? 0;
+    for (const m of s.chat) {
+      const who = m.n > seen && !m.sys && m.ch === 'main' && s.players.find((p) => p.name === m.from);
+      if (who) talking(who.id, 2500);
+    }
+  }
   if (!s.channels.includes(channel)) channel = 'main';
   // Yeni açılan gizli kanala avtomatik keçid
   if (prev && s.phase === 'night' && prev.phase !== 'night' && s.channels.includes('mafia')) channel = 'mafia';
@@ -436,6 +456,12 @@ function renderPrompt(isHost) {
       say(t('night.custom'), 'big');
       if (customRole(me.role).ability === 'shoot') actions(button(t('btn.pass'), 'ghost', () => send('night', { target: 'pass' })));
     } else say(t(`night.${me.role}${firstPick ? '2' : ''}`), 'big');
+  } else if (s.phase === 'day' && s.turn) {
+    const nameOf = (id) => s.players.find((p) => p.id === id)?.name ?? '—';
+    const mine = s.turn.speaker === me.id;
+    say(mine ? t('turn.you') : t('turn.now', { name: nameOf(s.turn.speaker) }), 'big');
+    say(`${t('turn.count', { a: s.turn.no, b: s.turn.total })}${s.turn.next ? ` · ${t('turn.next', { name: nameOf(s.turn.next) })}` : ''}`, 'muted');
+    if (mine) actions(button(t('turn.done'), 'primary', () => send('turn.done')));
   } else if (s.phase === 'day') {
     const alive = s.players.filter((p) => p.alive);
     say(t('day.talk'), 'big');
@@ -499,6 +525,8 @@ function renderPlayers() {
     card.append(el('div', `status${status === 'p.ready' ? ' good' : ''}`, t(status) + extra));
     if (p.voice) card.append(el('span', 'mic', '🎙'));
     if (s.trial?.accused === p.id) card.classList.add('accused');
+    if (s.turn?.speaker === p.id) { card.classList.add('speaker'); card.append(el('div', 'badge', '🎤')); }
+    if (window.isTalking(p.id)) card.classList.add('talking');
     if (p.role && !(p.id === me.id && roleHidden)) card.append(el('div', 'tag', `${roleIcon(p.role)} ${roleName(p.role)}`));
     const toss = throwButton(p);
     if (toss) card.append(toss);
@@ -565,14 +593,21 @@ function seat3d(stage, cards) {
     if (!p) return { empty: true };
     return {
       id: p.id, avatar: p.avatar, color: PALETTE[p.avatar % 12], me: p.id === s.me.id, left: p.left,
-      dead: !p.alive && s.phase !== 'lobby', accused: s.trial?.accused === p.id,
+      dead: !p.alive && s.phase !== 'lobby', accused: s.trial?.accused === p.id, speaker: s.turn?.speaker === p.id,
     };
   });
   // Kətan yerində qalır ki, hər yeniləmədə 3D səhnə sıfırlanmasın
-  for (const node of [...box.children]) if (node !== stage.canvas) node.remove();
+  for (const node of [...box.children]) if (node !== stage.canvas && !node.classList.contains('cine')) node.remove();
   if (!stage.canvas.isConnected) box.append(stage.canvas);
   box.append(...cards);
-  stage.layout(box, cards, seats, { day: ['day', 'vote', 'result', ...TRIAL].includes(s.phase), focus: s.trial?.accused ?? null });
+  stage.layout(box, cards, seats, {
+    day: ['day', 'vote', 'result', ...TRIAL].includes(s.phase),
+    focus: s.trial?.accused ?? null,
+    room: s.code,
+    scene: `${s.phase}:${s.round}`,
+    title: ['night', 'day', 'vote', 'defense', 'verdict'].includes(s.phase) ? $('phaseName').textContent : null,
+    steady: s.phase === 'vote' || s.phase === 'verdict' || !!s.me.action || !!armed,
+  });
 }
 window.addEventListener('table3d', () => { if (state) renderPlayers(); });
 
