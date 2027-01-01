@@ -9,13 +9,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-sky="night">
-  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="fog"></div><div class="city"></div><div class="windows"></div></div>
+  <div class="sky" aria-hidden="true"><div class="orb"></div><div class="stars"></div><div class="fog"></div><canvas id="weather"></canvas><div class="city"></div><div class="windows"></div></div>
   <header>
     <div class="logo">MAFİYA <span>ONLAYN</span></div>
     <nav class="tools">
       <button class="ghost small" data-panel="profile"><span>👤</span><b data-i18n="ui.profile"></b></button>
       <button class="ghost small" data-panel="leaders"><span>🏆</span><b data-i18n="ui.leaders"></b></button>
       <button class="ghost small" data-panel="friends"><span>🤝</span><b data-i18n="ui.friends"></b><i id="reqBadge" class="hidden"></i></button>
+      <button class="ghost small" data-panel="family"><span>👨‍👩‍👧</span><b data-i18n="ui.family"></b></button>
       <button class="ghost small" data-panel="settings"><span>⚙️</span><b data-i18n="ui.settings"></b></button>
       <button id="leaveBtn" class="ghost small hidden" data-i18n="ui.leave"></button>
     </nav>
@@ -57,10 +58,13 @@
     <div class="columns">
       <div class="col-main">
         <section id="roleCard" class="role hidden"></section>
+        <div id="nextTop" class="stack"></div>
         <section id="prompt" class="panel prompt"></section>
+        <div id="voiceBar" class="voicebar hidden"></div>
         <div id="reactions" class="reactions hidden"></div>
         <section id="players" class="players"></section>
         <section id="voteResult" class="panel hidden"></section>
+        <div id="nextBottom" class="stack"></div>
       </div>
       <aside class="col-side">
         <section class="panel">
@@ -93,9 +97,11 @@
       <h2 id="winTitle"></h2>
       <p id="winSub"></p>
       <ul id="winRoles"></ul>
+      <div id="winMemories" class="stack"></div>
       <div id="winTour"></div>
       <div id="winLog" class="muted"></div>
-      <div class="row center">
+      <div class="row center wrap">
+        <span id="winRematch"></span>
         <button id="restartBtn" class="primary" data-i18n="ui.again"></button>
         <button id="closeWin" class="ghost" data-i18n="ui.close"></button>
       </div>
@@ -109,12 +115,16 @@
       <div class="face front"><div id="revealIcon"></div><div class="muted" data-i18n="role.yours"></div><h2 id="revealName"></h2><p id="revealText"></p><small data-i18n="role.tapClose"></small></div>
     </div>
   </div>
-  <div id="flash" class="flash" aria-hidden="true"></div>
+  <div id="flash" class="flash" aria-hidden="true"><div id="flashArt"></div><div id="flashText"></div></div>
   <div id="toast" class="toast" role="status"></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="i18n.js"></script>
+  <script src="i18n-next.js"></script>
   <script src="assets.js"></script>
+  <script src="fx.js"></script>
   <script src="app.js"></script>
+  <script src="voice.js"></script>
+  <script src="next.js"></script>
 </body>
 </html>

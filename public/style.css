@@ -284,3 +284,78 @@ input[type=range] { padding: 0; accent-color: var(--red2); max-width: 220px; }
   .logo { font-size: 1rem; }
   .row #joinBtn, .row #watchBtn { padding: 11px 10px; }
 }
+
+/* ===== Realistik atmosfer ===== */
+#weather { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.sky::after { z-index: 0; }
+.avatar img, .pick img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.avatar { box-shadow: 0 6px 16px #000b; }
+.avatar svg { filter: contrast(1.08) saturate(.85) drop-shadow(0 0 1px #000); }
+.avatar::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 32% 22%, #fff4, transparent 38%), linear-gradient(150deg, transparent 45%, #000a); }
+.avatar .dot { z-index: 1; }
+.avatar.big { width: 140px; height: 140px; padding: 5px; }
+
+/* taxta kənarlı, işıqlandırılmış masa */
+.felt { width: 56%; height: 50%; border: 0; overflow: visible; gap: 2px;
+  background:
+    radial-gradient(ellipse at 50% 30%, #a3202c 0%, #66101a 40%, #2a050a 72%, transparent 73%),
+    radial-gradient(ellipse, #0000 74%, #d4af37 74.6%, #6b4a14 75.6%, #0000 76.2%),
+    repeating-linear-gradient(96deg, #3b1f0d 0 7px, #4d2a12 7px 11px, #2c1608 11px 19px);
+  box-shadow: inset 0 6px 8px #c8905055, inset 0 -14px 18px #000c, 0 14px 0 #170b04, 0 18px 0 #0d0602, 0 40px 60px #000d; }
+.lamp { position: absolute; left: 50%; bottom: 62%; translate: -50% 0; width: 140%; height: 85%; pointer-events: none;
+  background: conic-gradient(from 148deg at 50% 0, transparent, #ffd98a2e 22deg, #ffd98a14 44deg, transparent 64deg); animation: sway 7s ease-in-out infinite alternate; transform-origin: top center; }
+.lamp::before { content: ''; position: absolute; left: 50%; top: -12px; translate: -50% 0; width: 54px; height: 20px; border-radius: 27px 27px 3px 3px; background: linear-gradient(#3a3a3a, #111); box-shadow: 0 6px 18px 5px #ffd98a88; }
+@keyframes sway { from { rotate: -2.5deg; } to { rotate: 2.5deg; } }
+.props i { position: absolute; }
+.props .deck { left: 20%; top: 46%; width: 26px; height: 36px; border-radius: 4px; rotate: -18deg; border: 1px solid #d4af37; background: repeating-linear-gradient(45deg, #4a0b12 0 3px, #23060a 3px 6px); box-shadow: 2px 2px 0 #eee8, 5px 6px 10px #000a; }
+.props .glass { right: 21%; top: 36%; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #ffffff66; background: radial-gradient(circle, #b9731f 0 45%, #6a3a0c 55%, #ffffff18 60%); box-shadow: 4px 6px 10px #000a; }
+.props .chip { width: 17px; height: 17px; border-radius: 50%; border: 3px dashed #f4ead7; box-shadow: 0 3px 0 #0008, 3px 6px 8px #0008; }
+.props .c1 { left: 47%; top: 72%; background: #b3131b; }
+.props .c2 { left: 57%; top: 70%; background: #14110f; }
+.felt-icon, .felt .muted { z-index: 1; text-shadow: 0 2px 6px #000; }
+@media (max-width: 800px) { .felt { width: 54%; height: 46%; } .props i { scale: .7; } }
+
+/* emblemlər və səhnələr */
+.emblem { width: 100%; height: 100%; color: var(--gold); filter: drop-shadow(0 2px 3px #000); }
+.role-icon { width: 58px; height: 58px; flex-shrink: 0; }
+#revealIcon { width: 130px; height: 130px; }
+.face { background-clip: padding-box; }
+.face.front::before { content: ''; position: absolute; inset: 9px; border: 1px solid #d4af3788; border-radius: 17px; pointer-events: none; }
+.flash { flex-direction: column; gap: 8px; background: radial-gradient(circle at 50% 40%, #1b1230, #050308 70%); }
+#flashArt svg { width: min(520px, 90vw); display: block; animation: push 2s ease both; }
+@keyframes push { from { transform: scale(1.18); } to { transform: scale(1); } }
+.victim { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 40px; animation: rise .6s ease; background: radial-gradient(ellipse at 50% 0, #ffe9b833, transparent 68%); }
+.victim .avatar img, .victim .avatar svg { filter: grayscale(.9) brightness(.75); }
+.victim .stamp { top: 82px; font-size: 1.7rem; }
+.emblem-wrap { width: 56px; height: 56px; }
+.victim-role { color: var(--gold); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.verdict { flex-direction: row; flex-wrap: wrap; align-content: center; overflow: auto; }
+.verdict > .gavel, .verdict > h2 { width: 100%; }
+
+/* ===== Yeni nəsil mexanikalar ===== */
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.stack:empty { display: none; }
+.wrap { flex-wrap: wrap; }
+.nextgen { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; }
+.nextgen input, .rule input[type=checkbox] { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--red2); }
+.event-banner { text-align: center; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--gold); background: #2a1c08dd; animation: rise .4s ease; }
+.story-line { font-style: italic; font-size: .92rem; line-height: 1.5; margin-bottom: 6px; text-align: left; }
+.player.accused { border-color: var(--gold); box-shadow: 0 0 24px #d4af37aa; z-index: 2; }
+.player.hit { animation: shake .4s ease 2; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.mic { position: absolute; left: 4px; top: 4px; font-size: .75rem; }
+.voicebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.reactions .sep { width: 1px; background: var(--line); margin: 0 4px; }
+.emoji.throw.on { border: 2px solid var(--gold); box-shadow: 0 0 14px #d4af37aa; }
+.throw-at { background: rgba(255,255,255,.14); box-shadow: none; }
+.thrown { position: fixed; z-index: 25; pointer-events: none; font-size: 2.2rem; translate: -50% 0; animation: toss .7s cubic-bezier(.3,.1,.6,1) forwards, splat .8s .7s forwards; }
+@keyframes toss { 50% { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2 - 90px)) rotate(200deg); } 100% { transform: translate(var(--dx), var(--dy)) rotate(360deg); } }
+@keyframes splat { from { scale: 1.6; } to { scale: 2.1; opacity: 0; } }
+.custom-emblem { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 2.6rem; }
+#revealIcon .custom-emblem { font-size: 5rem; }
+#modalBody label.stack { gap: 4px; font-size: .9rem; }
+#modalBody .picker .pick { font-size: 1.3rem; }
+.win-box .stats { margin: 8px 0; }
+.win-box .good, .win-box #winMemories { font-size: .9rem; }
+#winMemories { margin-bottom: 12px; }
+.players.table .mic { top: 0; left: 0; }

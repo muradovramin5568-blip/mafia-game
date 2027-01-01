@@ -64,8 +64,11 @@ function createProfiles(store) {
     },
     record(match) {
       const players = match.players.map((r) => {
-        const points = match.ranked && !r.bot ? (r.won ? 25 : r.draw ? 10 : 5) + (r.survived ? 5 : 0) : 0;
-        return { pid: r.pid, name: r.name, role: r.role, won: r.won, survived: r.survived, bot: r.bot, points };
+        const points = match.ranked && !r.bot ? (r.won ? 25 : r.draw ? 10 : 5) + (r.survived ? 5 : 0) + (r.mission?.done ? 10 : 0) : 0;
+        return {
+          pid: r.pid, name: r.name, role: r.role, roleName: r.roleName || null, won: r.won, survived: r.survived, bot: r.bot, points,
+          mvp: !!r.mvp, mission: !!r.mission?.done, items: r.items || {},
+        };
       });
       if (match.ranked) {
         for (const r of match.players) {
@@ -74,7 +77,7 @@ function createProfiles(store) {
           p.games += 1;
           if (r.won) p.wins += 1; else if (r.draw) p.draws += 1; else p.losses += 1;
           p.points += players.find((x) => x.pid === r.pid).points;
-          p.xp += (r.won ? 100 : r.draw ? 60 : 40) + (r.survived ? 20 : 0);
+          p.xp += (r.won ? 100 : r.draw ? 60 : 40) + (r.survived ? 20 : 0) + (r.mission?.done ? 20 : 0);
           p.roles[r.role] = (p.roles[r.role] || 0) + 1;
           save(p);
         }
@@ -88,6 +91,32 @@ function createProfiles(store) {
       return store.all('matches').filter((m) => m.players.some((x) => x.pid === pid))
         .sort((a, b) => b.at - a.at).slice(0, 30)
         .map((m) => ({ at: m.at, winner: m.winner, rounds: m.rounds, ranked: m.ranked, count: m.players.length, mine: m.players.find((x) => x.pid === pid) }));
+    },
+    saveRoles(p, roles) { p.customRoles = roles; save(p); },
+    // Bütün oyunlardan (botlular da daxil) şəxsi xatirələr
+    memories(pid) {
+      const games = store.all('matches').filter((m) => m.players.some((x) => x.pid === pid)).sort((a, b) => a.at - b.at);
+      const out = { games: games.length, mvp: 0, missions: 0, streak: 0, tomatoes: 0, roses: 0, partners: [] };
+      const partners = new Map();
+      let streak = 0;
+      for (const m of games) {
+        const mine = m.players.find((x) => x.pid === pid);
+        out.mvp += mine.mvp ? 1 : 0;
+        out.missions += mine.mission ? 1 : 0;
+        out.tomatoes += (mine.items?.tomato || 0) + (mine.items?.egg || 0);
+        out.roses += (mine.items?.rose || 0) + (mine.items?.heart || 0);
+        streak = mine.won ? streak + 1 : 0;
+        out.streak = Math.max(out.streak, streak);
+        for (const x of m.players) {
+          if (!x.pid || x.pid === pid) continue;
+          const s = partners.get(x.pid) || { name: x.name, games: 0 };
+          s.name = x.name;
+          s.games += 1;
+          partners.set(x.pid, s);
+        }
+      }
+      out.partners = [...partners.values()].sort((a, b) => b.games - a.games).slice(0, 3);
+      return out;
     },
     leaderboard(period) {
       let rows;

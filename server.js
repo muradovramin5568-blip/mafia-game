@@ -1,6 +1,7 @@
 'use strict';
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -10,6 +11,10 @@ const { createStore } = require('./src/store');
 const { createProfiles } = require('./src/profiles');
 const { clean } = require('./src/filter');
 const { makeCode, checkCode } = require('./src/subscription');
+const { createFamilies } = require('./src/families');
+const { createLLM } = require('./src/ai');
+const custom = require('./src/custom');
+const voice = require('./src/voice');
 
 const MAX_ROOMS = 500;
 const EMPTY_ROOM_TTL = 10 * 60 * 1000;
@@ -20,9 +25,15 @@ async function createServer({
   subSecret = process.env.SUB_SECRET,
   adminKey = process.env.ADMIN_KEY,
   contact = process.env.SUB_CONTACT || '',
+  // AI personajların sərbəst danışığı: yalnız açar verilibsə
+  llm = createLLM({ key: process.env.ANTHROPIC_API_KEY, model: process.env.AI_MODEL || undefined }),
+  env = process.env,
 } = {}) {
   store ??= await createStore();
   const profiles = createProfiles(store);
+  const families = createFamilies(store, profiles);
+  const iceServers = [{ urls: env.STUN_URL || 'stun:stun.l.google.com:19302' }];
+  if (env.TURN_URL) iceServers.push({ urls: env.TURN_URL.split(','), username: env.TURN_USER || '', credential: env.TURN_PASS || '' });
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -35,10 +46,20 @@ async function createServer({
   });
   app.get('/healthz', (req, res) => res.send('ok'));
   app.use(express.static(path.join(__dirname, 'public')));
-  app.get('/config', (req, res) => res.json({ paid: !!subSecret, contact, persistent: store.persistent }));
+  // public/portraits/1.jpg … 12.jpg varsa, çəkilmiş avatarın yerinə göstərilir
+  const portraits = {};
+  try {
+    for (const f of fs.readdirSync(path.join(__dirname, 'public', 'portraits'))) {
+      const m = /^([1-9]|1[0-2])\.(jpe?g|png|webp)$/i.exec(f);
+      if (m) portraits[Number(m[1]) - 1] = `portraits/${f}`;
+    }
+  } catch {}
+  app.get('/config', (req, res) => res.json({
+    paid: !!subSecret, contact, persistent: store.persistent, portraits, iceServers, ai: !!llm,
+  }));
 
   const server = http.createServer(app);
-  const io = new Server(server, { maxHttpBufferSize: 4096 });
+  const io = new Server(server, { maxHttpBufferSize: 64000 });
   const rooms = new Map();
   const online = new Map();   // profileId → Set(socketId)
   const limits = new Map();   // "növ:IP" → say
@@ -67,7 +88,7 @@ async function createServer({
       room.cleanup.unref();
     }
   }
-  const roomOptions = () => ({ onChange: broadcast, onEnd: (m) => profiles.record(m), times });
+  const roomOptions = () => ({ onChange: broadcast, onEnd: (m) => { profiles.record(m); families.record(m); }, times, llm });
 
   // Server yenidən başlayanda otaqlar bərpa olunur (1 saatdan köhnələr silinir)
   for (const data of store.all('rooms')) {
@@ -146,7 +167,8 @@ async function createServer({
     let me = null;
     let profile = null;
     let budget = 30;
-    const refill = setInterval(() => { budget = Math.min(30, budget + 5); }, 1000);
+    let signals = 300;   // səs siqnalları üçün ayrıca limit
+    const refill = setInterval(() => { budget = Math.min(30, budget + 5); signals = Math.min(300, signals + 20); }, 1000);
 
     const active = () => room && me && me.socketId === socket.id && rooms.get(room.code) === room && !!room.member(me.id);
 
@@ -222,11 +244,47 @@ async function createServer({
     on('friend.accept', ({ id }) => { profiles.acceptFriend(needProfile(), String(id)); ping(String(id), 'friends.changed', {}); return friendList(); }, 'any');
     on('friend.remove', ({ id }) => { profiles.removeFriend(needProfile(), String(id)); ping(String(id), 'friends.changed', {}); return friendList(); }, 'any');
     on('friend.invite', ({ id }) => {
-      if (!needProfile().friends.includes(String(id))) fail('err.target');
+      const mine = needProfile();
+      if (!mine.friends.includes(String(id)) && !families.of(mine.id)?.members.includes(String(id))) fail('err.target');
       if (!active()) fail('err.notInRoom');
       if (!online.has(String(id))) fail('err.friendOffline');
       if (!limit(`invite:${profile.id}`, 10)) fail('err.slow');
       ping(String(id), 'invite', { from: profile.name, code: room.code });
+    }, 'any');
+
+    on('memories', () => ({ memories: profiles.memories(needProfile().id) }), 'any');
+
+    // ----- ailə -----
+    const familyView = () => ({ family: families.view(needProfile().id, (id) => online.has(id)) });
+    on('family.get', familyView, 'any');
+    on('family.create', ({ name }) => {
+      if (!limit(`family:${ip}`, 10)) fail('err.slow');
+      families.create(needProfile().id, name);
+      return familyView();
+    }, 'any');
+    on('family.join', ({ code }) => {
+      if (!limit(`family:${ip}`, 10)) fail('err.slow');
+      families.join(needProfile().id, code);
+      return familyView();
+    }, 'any');
+    on('family.leave', () => { families.leave(needProfile().id); return familyView(); }, 'any');
+    on('family.start', ({ total }) => { families.start(needProfile().id, total); return familyView(); }, 'any');
+    on('family.stop', () => { families.stop(needProfile().id); return familyView(); }, 'any');
+
+    // ----- istifadəçi rolları (profildə saxlanılır) -----
+    const myRoles = () => ({ roles: needProfile().customRoles || [] });
+    on('roles.list', myRoles, 'any');
+    on('roles.save', ({ role }) => {
+      const p = needProfile();
+      const clean_ = custom.validate(role);
+      const rest = (p.customRoles || []).filter((r) => r.name !== clean_.name);
+      if (rest.length >= custom.MAX_SAVED) fail('err.roleMax', { max: custom.MAX_SAVED });
+      profiles.saveRoles(p, [...rest, clean_]);
+      return myRoles();
+    }, 'any');
+    on('roles.delete', ({ name }) => {
+      profiles.saveRoles(needProfile(), (profile.customRoles || []).filter((r) => r.name !== name));
+      return myRoles();
     }, 'any');
 
     // ----- otaq -----
@@ -297,6 +355,25 @@ async function createServer({
       room.react(me, emoji);
       for (const p of room.members()) if (p.socketId) io.to(p.socketId).emit('reaction', { id: me.id, emoji });
     });
+    on('rematch', () => room.rematch(me));
+    on('throw', ({ target, item }) => {
+      const thrown = room.throwItem(me, String(target), String(item));
+      for (const p of room.members()) if (p.socketId) io.to(p.socketId).emit('thrown', thrown);
+    });
+    on('trial.next', () => room.trialNext(me));
+    on('verdict', ({ guilty }) => room.verdict(me, guilty === true));
+    on('custom.add', ({ role }) => room.addCustom(me, role));
+    on('custom.remove', ({ key }) => room.removeCustom(me, String(key)));
+    on('voice.join', () => { if (!room.settings.voice) fail('err.voiceOff'); me.voice = true; });
+    on('voice.leave', () => { me.voice = false; });
+    // WebRTC siqnalları yalnız hazırda danışmağa icazəsi olan cütlərə ötürülür
+    socket.on('voice.signal', (msg) => {
+      if (!active() || --signals < 0 || !me.voice || !room.settings.voice) return;
+      const other = room.member(String(msg?.to));
+      if (!other?.socketId || !msg.data || typeof msg.data !== 'object') return;
+      if (!voice.canTalk(room, me, other) && !voice.canTalk(room, other, me)) return;
+      io.to(other.socketId).emit('voice.signal', { from: me.id, data: msg.data });
+    });
     on('leave', () => {
       const r = room;
       r.leave(me);
@@ -321,7 +398,7 @@ async function createServer({
     await store.close();
   }
 
-  return { app, server, io, rooms, store, profiles, close };
+  return { app, server, io, rooms, store, profiles, families, close };
 }
 
 if (require.main === module) {

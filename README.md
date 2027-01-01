@@ -11,7 +11,9 @@
 | `src/store.js` | Saxlama: Postgres və ya `data/db.json` |
 | `src/filter.js`, `src/subscription.js` | Təhqir süzgəci, abunə kodları |
 | `public/` | İnterfeys (`i18n.js`: az, tr, en), admin paneli |
-| `test/simulate.js` | Avtomatik testlər (`npm test`) |
+| `src/events.js`, `evidence.js`, `missions.js`, `story.js`, `memories.js` | Yeni nəsil mexanikalar |
+| `src/custom.js`, `ai.js`, `families.js`, `voice.js` | Xüsusi rollar, AI personajlar, ailə, səs icazələri |
+| `test/simulate.js`, `test/nextgen.js` | Avtomatik testlər (`npm test`) |
 
 ## İşə salmaq
     npm install
@@ -23,6 +25,8 @@
 | `DATABASE_URL` | Postgres ünvanı. **Olmasa profil, reytinq, dostlar və otaqlar hər yayımda/yuxudan sonra silinə bilər.** |
 | `ADMIN_KEY` | `/admin.html` parolu (ən azı 12 simvol) |
 | `SUB_SECRET`, `SUB_CONTACT` | İstəyə görə ödənişli rejim (abunə kodları) |
+| `ANTHROPIC_API_KEY` | İstəyə görə: botlar dil modeli ilə danışır. **Ödənişlidir** (istifadəyə görə); olmasa hazır cümlələr işlənir. `AI_MODEL` ilə model dəyişir. |
+| `TURN_URL`, `TURN_USER`, `TURN_PASS` | İstəyə görə TURN serveri: bəzi mobil şəbəkələrdə səsli danışıq onsuz qoşulmur |
 
 ## Rollar
 | Oyunçu | Tərkib (qalanı Sakin; Komissar 1, Həkim 1) |
@@ -55,4 +59,23 @@
 ## Məhdudiyyətlər
 - Profil parolsuzdur: brauzerdə saxlanan açarla tanınır. Açar itsə, profil bərpa olunmur.
 - Bu səbəbdən blok yalnız həmin profilə aiddir, adam yeni profil aça bilər.
-- Söhbət yazılıdır (səsli danışıq yoxdur). Server bir nüsxədə işləməlidir.
+- Səsli danışıq cihazdan cihaza (WebRTC) gedir: oyunçular bir-birinin IP ünvanını görə bilər. Server bir nüsxədə işləməlidir.
+
+## Yeni nəsil mexanikalar
+Otaq sahibi "Otaq qaydaları" bölməsində ayrıca açır (ilkin olaraq hamısı bağlıdır, klassik oyun dəyişmir).
+
+| Mexanika | Qayda |
+|---|---|
+| Sübut | Hər gecədən sonra doğru, amma natamam ipucu (üçlükdə dəqiq bir Mafiya, mafiya sayı, ayaq izi, cütlük). Bəzən bir Sakin şəxsi müşahidə edir. |
+| Gizli tapşırıq | Hər oyunçuya bir şəxsi tapşırıq; yerinə yetirilsə +10 xal, +20 XP. |
+| Təsadüfi hadisə | Gecə 45% ehtimal, hər biri oyunda bir dəfə: duman, komendant saatı, bayram, gizli səsvermə, sükut, ikiqat səs, mütləq çoxluq. |
+| Süjet | 4 mövzu; hekayə ölümlərə və səsvermə qərarlarına görə dəyişir. |
+| Məhkəmə | Səsvermə → müdafiə (yalnız müttəhim yazır) → sual-cavab → hökm (bərabərlikdə bəraət). |
+| Səsli danışıq | Gecə yalnız Mafiya, ölənlər sağlara eşidilmir, müdafiədə yalnız müttəhim. |
+
+Həmişə aktiv: **revanş** (hamı razılaşanda eyni heyətlə), **əşya atmaq** 🍅🌹🥚❤️🤡, **xatirələr** (MVP, statistika), **AI personajlar** (botların 4 xarakteri), **ailə çempionatı** (ən azı 3 üzv; qələbə 3, sağ qalmaq 1, tapşırıq 1).
+
+**Xüsusi rollar:** otaqda ən çox 2, Sakinlərin yerinə, şəhər tərəfində. Güc limiti 4 xal: yoxlama/müalicə/atəş 3, blok/qoruma/izləmə 2, zireh/ikiqat səs 2. Gecə sırası: blok → müalicə/qoruma → hücum → zireh. Belə oyunlar reytinqə düşmür.
+
+## Personaj şəkilləri
+`public/portraits/` qovluğuna `1.jpg` … `12.jpg` qoyun (kvadrat, 512x512). Server yenidən işə düşəndə avtomatik görünür.

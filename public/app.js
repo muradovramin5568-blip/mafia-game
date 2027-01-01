@@ -24,7 +24,8 @@ if (!I18N[lang]) lang = 'az';
 function t(key, p = {}) {
   const text = I18N[lang][key] ?? I18N.az[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (_, n) => {
-    if (n === 'role') return t(`role.${p.role}`);
+    if (n === 'role') return roleName(p.role);
+    if (n === 'place') return t(`story.place.${p.theme}`);
     if (n === 'winner') return t(`log.win.${p.winner}`).replace(/[!.]$/, '');
     if (n === 'rows') return p.rows.map((r) => `${r.voter} → ${voteTarget(r)}`).join(', ');
     return p[n] ?? '';
@@ -52,6 +53,8 @@ let firstPick = null;
 let channel = 'main';
 let panel = null;
 let revealTimer;
+let verdictTimer;
+let narrator = (() => { try { return localStorage.getItem('narrator') !== '0'; } catch { return true; } })();
 let toastTimer;
 
 function el(tag, cls, text) {
@@ -132,7 +135,9 @@ function enter(res) {
   closeModal();
 }
 function goHome() {
+  Voice.stop(false);
   state = prev = null;
+  armed = null;
   firstPick = null;
   channel = 'main';
   closeReveal();
@@ -185,49 +190,81 @@ socket.on('state', (s) => {
 
 function effects() {
   const s = state;
-  Sound.mood(['day', 'vote', 'result'].includes(s.phase) ? 'day' : 'night');
+  const bright = ['day', 'vote', 'result', ...TRIAL].includes(s.phase);
+  Sound.mood(bright ? 'day' : 'night');
+  Weather.set(!bright);
   if (!prev) return;
-  if (!prev.me.role && s.me.role) { roleHidden = false; setTimeout(showReveal, 1900); }
+  if (!prev.me.role && s.me.role) { roleHidden = false; setTimeout(showReveal, 2300); }
   if (s.phase === 'lobby' && s.players.length > prev.players.length) Sound.play('join');
-  const died = s.players.some((p) => !p.alive && prev.players.find((x) => x.id === p.id)?.alive) && s.phase !== 'lobby';
-  if (died) Sound.play('death');
-  if (s.phase !== prev.phase) {
-    if (s.phase === 'result') showVerdict();
-    if (s.phase === 'ended') { winClosed = false; if (prev.phase === 'vote') showVerdict(); setTimeout(() => Sound.play('win'), died ? 900 : 0); return; }
-    const sound = { night: 'night', day: 'day', vote: 'vote' }[s.phase];
-    if (sound) setTimeout(() => Sound.play(sound), died ? 900 : 0);
-    if (s.phase === 'night' || s.phase === 'day') flash(t(`flash.${s.phase}`));
+  const dead = s.phase === 'lobby' ? [] : s.players.filter((p) => !p.alive && prev.players.find((x) => x.id === p.id)?.alive);
+  const changed = s.phase !== prev.phase;
+  if (changed && (s.phase === 'night' || s.phase === 'day')) flash(s.phase);
+  // Ölüm / hökm səhnəsi mərhələ keçidindən sonra göstərilir
+  if (dead.length) setTimeout(() => showVerdict(dead), changed && s.phase !== 'result' && s.phase !== 'ended' ? 2100 : 0);
+  else if (changed && s.phase === 'result') showVerdict([]);
+  if (changed) {
+    if (s.news.length && (s.phase === 'day' || s.phase === 'result')) speak(s.news.map((n) => t(n.k, n.p)).join(' '));
+    else if (s.phase === 'night') speak(t('log.night', { n: s.round }));
+    else if (s.phase === 'ended') speak(t(`log.win.${s.winner}`));
+    else if (s.phase === 'defense') speak(t('trial.accused', { name: s.players.find((p) => p.id === s.trial.accused)?.name }));
+    if (s.phase === 'ended') { winClosed = false; setTimeout(() => Sound.play('win'), dead.length ? 2500 : 0); return; }
+    const sound = { night: 'night', day: 'day', vote: 'vote', defense: 'vote', verdict: 'heart' }[s.phase];
+    if (sound) setTimeout(() => Sound.play(sound), dead.length ? 900 : 0);
   } else {
     const last = s.chat.at(-1);
     if (last && last.n !== prev.chat.at(-1)?.n && !last.sys && last.from !== myName()) Sound.play('message');
   }
 }
-function flash(text) {
+// Aparıcı səsi: yalnız cihazda həmin dilin səsi varsa oxunur
+function speak(text) {
+  const synth = window.speechSynthesis;
+  if (!synth || !narrator || !Sound.vol.sfx) return;
+  const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+  if (!voice) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  u.rate = 0.9;
+  u.pitch = 0.75;
+  u.volume = Sound.vol.sfx;
+  synth.speak(u);
+}
+Weather.thunder(() => Sound.play('thunder'));
+function flash(kind) {
   const f = $('flash');
-  f.textContent = text;
+  $('flashArt').innerHTML = SCENE[kind]; // sabit daxili SVG
+  $('flashText').textContent = t(`flash.${kind}`).replace(/^\S+\s/, '');
   f.classList.remove('go');
   void f.offsetWidth;
   f.classList.add('go');
 }
-function showVerdict() {
-  const v = state.lastVote;
-  if (!v) return;
+function showVerdict(dead) {
   const box = $('verdict');
-  const out = v.eliminated;
-  box.replaceChildren(
-    el('div', 'gavel', '⚖️'),
-    el('h2', '', out ? t('res.out', { name: out.name, role: out.role }) : t('res.none')),
-    el('div', 'big-icon', out ? ICONS[out.role] : '🤝'),
-  );
+  const nodes = [];
+  if (dead.length) {
+    for (const p of dead) {
+      const card = el('div', 'victim');
+      const art = el('div', 'emblem-wrap');
+      if (p.role) roleArt(art, p.role);
+      card.append(avatar(p.avatar, 'avatar big'), el('div', 'stamp new', t(p.left ? 'p.gone' : 'p.dead')), el('h2', '', p.name));
+      if (p.role) card.append(art, el('div', 'victim-role', roleName(p.role)));
+      nodes.push(card);
+    }
+    Sound.play('death');
+  } else nodes.push(el('div', 'gavel', '⚖️'), el('h2', '', t('res.none')));
+  box.replaceChildren(...nodes);
   box.classList.remove('hidden');
-  setTimeout(() => box.classList.add('hidden'), 3200);
+  clearTimeout(verdictTimer);
+  verdictTimer = setTimeout(() => box.classList.add('hidden'), 3800);
 }
 function showReveal() {
   const role = state?.me.role;
   if (!role) return;
-  $('revealIcon').textContent = ICONS[role];
-  $('revealName').textContent = t(`role.${role}`);
-  $('revealText').textContent = t(`desc.${role}`);
+  roleArt($('revealIcon'), role);
+  Sound.play('card');
+  $('revealName').textContent = roleName(role);
+  $('revealText').textContent = roleDesc(role);
   $('reveal').dataset.role = role;
   $('reveal').classList.remove('hidden');
   clearTimeout(revealTimer);
@@ -245,7 +282,7 @@ function render() {
   $('home').classList.add('hidden');
   $('game').classList.remove('hidden');
   $('leaveBtn').classList.remove('hidden');
-  document.body.dataset.sky = ['day', 'vote', 'result'].includes(s.phase) ? 'day' : 'night';
+  document.body.dataset.sky = ['day', 'vote', 'result', ...TRIAL].includes(s.phase) ? 'day' : 'night';
   $('roomCode').textContent = s.code;
   $('phaseName').textContent = t(`phase.${s.phase}`) + (s.round && s.phase !== 'ended' ? ` · ${s.round}` : '');
   tick();
@@ -259,6 +296,7 @@ function render() {
   renderChat();
   renderSide(isHost);
   renderWin(isHost);
+  renderNext();
 }
 
 function renderRole() {
@@ -269,16 +307,18 @@ function renderRole() {
   box.className = `role ${roleHidden ? 'covered' : role}`;
   const info = el('div');
   if (roleHidden) info.append(el('strong', '', '• • • • •'), el('div', '', t('role.hidden')));
-  else info.append(el('div', 'muted', t('role.yours')), el('strong', '', t(`role.${role}`)), el('div', '', `${t(`desc.${role}`)} ${t('role.tapHide')}`));
-  box.replaceChildren(el('div', 'role-icon', roleHidden ? '🂠' : ICONS[role]), info);
+  else info.append(el('div', 'muted', t('role.yours')), el('strong', '', roleName(role)), el('div', '', `${roleDesc(role)} ${t('role.tapHide')}`));
+  const icon = el('div', 'role-icon', roleHidden ? '🂠' : undefined);
+  if (!roleHidden) roleArt(icon, role);
+  box.replaceChildren(icon, info);
 }
 
 function chips(roles) {
   const box = el('div', 'chips');
   const count = roles.reduce((m, r) => m.set(r, (m.get(r) || 0) + 1), new Map());
   for (const [r, n] of count) {
-    const c = el('span', 'chip', `${ICONS[r]} ${n} ${t(`role.${r}`)}`);
-    c.title = t(`desc.${r}`);
+    const c = el('span', 'chip', `${roleIcon(r)} ${n} ${roleName(r)}`);
+    c.title = roleDesc(r);
     box.append(c);
   }
   return box;
@@ -314,6 +354,8 @@ function settingsBox(isHost) {
     row.append(select);
     box.append(row);
   }
+  box.append(nextSettings(isHost));
+  if (isHost) box.append(button(t('roles.title'), 'ghost small', () => openPanel('roles')));
   return box;
 }
 let rulesOpen = false;
@@ -377,7 +419,12 @@ function renderPrompt(isHost) {
     items.push(settingsBox(isHost));
   } else if (s.phase === 'ended') {
     say(t(`win.${s.winner}`), 'big');
-    actions(button(t('btn.result'), '', () => { winClosed = false; renderWin(isHost); }));
+    const buttons = [button(t('btn.result'), '', () => { winClosed = false; renderWin(isHost); })];
+    if (!me.spectator) buttons.unshift(rematchButton());
+    actions(...buttons);
+    if (!me.spectator) say(t('rematch.note'), 'muted');
+  } else if (s.trial) {
+    trialPrompt(items, say, actions);
   } else if (me.spectator) {
     say(t('lobby.watching'), 'muted');
   } else if (!me.alive) {
@@ -385,7 +432,10 @@ function renderPrompt(isHost) {
   } else if (s.phase === 'night') {
     if (!me.action) say(t('night.sleep'), 'big');
     else if (me.action.chosen) say(t('night.done'), 'big');
-    else say(t(`night.${me.role}${firstPick ? '2' : ''}`), 'big');
+    else if (customRole(me.role)) {
+      say(t('night.custom'), 'big');
+      if (customRole(me.role).ability === 'shoot') actions(button(t('btn.pass'), 'ghost', () => send('night', { target: 'pass' })));
+    } else say(t(`night.${me.role}${firstPick ? '2' : ''}`), 'big');
   } else if (s.phase === 'day') {
     const alive = s.players.filter((p) => p.alive);
     say(t('day.talk'), 'big');
@@ -422,7 +472,9 @@ function nightButton(p) {
   } else if (me.action.blocked.includes(p.id)) return null;
   const key = me.role === 'hekim' ? 'btn.save' : me.role === 'muhafize' ? 'btn.guard'
     : me.role === 'komissar' || (me.role === 'don' && second) || me.role === 'jurnalist' ? 'btn.check' : 'btn.pick';
-  return button(t(key), 'act', () => {
+  const own = customRole(me.role)?.ability;
+  const label = own ? `btn.${{ check: 'check', protect: 'save', guard: 'guard', block: 'block', shoot: 'shoot', track: 'track' }[own]}` : key;
+  return button(t(label), 'act', () => {
     if (two && !firstPick) { firstPick = p.id; renderPrompt(state.hostId === me.id); renderPlayers(); return; }
     send('night', two ? { target: firstPick, target2: p.id } : { target: p.id }, (res) => { if (!res.ok) { firstPick = null; render(); } });
   });
@@ -443,8 +495,13 @@ function renderPlayers() {
     card.append(av, el('div', 'pname', p.name + (p.id === s.hostId ? ' 👑' : '')));
     const status = p.left ? 'p.left' : p.bot ? 'p.bot' : !p.connected ? 'p.offline'
       : s.phase === 'lobby' && p.id !== s.hostId ? (p.ready ? 'p.ready' : 'p.notReady') : p.id === me.id ? 'p.you' : 'p.online';
-    card.append(el('div', `status${status === 'p.ready' ? ' good' : ''}`, t(status) + (p.afk ? ' · AFK 💤' : '')));
-    if (p.role && !(p.id === me.id && roleHidden)) card.append(el('div', 'tag', `${ICONS[p.role]} ${t(`role.${p.role}`)}`));
+    const extra = (p.bot ? ` · ${t(`persona.${p.persona}`)}` : '') + (p.afk ? ' · AFK 💤' : '');
+    card.append(el('div', `status${status === 'p.ready' ? ' good' : ''}`, t(status) + extra));
+    if (p.voice) card.append(el('span', 'mic', '🎙'));
+    if (s.trial?.accused === p.id) card.classList.add('accused');
+    if (p.role && !(p.id === me.id && roleHidden)) card.append(el('div', 'tag', `${roleIcon(p.role)} ${roleName(p.role)}`));
+    const toss = throwButton(p);
+    if (toss) card.append(toss);
     if (p.voted) card.append(el('div', 'badge', t('p.voted')));
     if (p.skip) card.append(el('div', 'badge', t('p.ready')));
 
@@ -489,8 +546,12 @@ function seatAtTable(cards) {
     card.style.top = `calc(50% + ${Math.sin(angle).toFixed(4)} * (50% - var(--edge)))`;
   });
   const center = el('div', 'felt');
+  const props = el('div', 'props');
+  props.innerHTML = '<i class="deck"></i><i class="glass"></i><i class="chip c1"></i><i class="chip c2"></i>';
   center.append(
-    el('div', 'felt-icon', { lobby: '🎩', night: '🌙', day: '☀️', vote: '🗳️', result: '⚖️', ended: '🏆' }[state.phase]),
+    el('div', 'lamp'),
+    props,
+    el('div', 'felt-icon', { lobby: '🎩', night: '🌙', day: '☀️', vote: '🗳️', result: '⚖️', ended: '🏆', defense: '🗣', questions: '❓', verdict: '⚖️' }[state.phase]),
     el('div', 'muted', state.phase === 'lobby' ? `${state.players.length}/${state.max}` : t('felt.alive', { n: state.players.filter((p) => p.alive).length })),
   );
   return [center, ...cards];
@@ -502,6 +563,8 @@ function renderReactions() {
   $('reactions').classList.toggle('hidden', !can);
   if ($('reactions').childElementCount) return;
   for (const emoji of REACT) $('reactions').append(button(emoji, 'emoji', () => send('react', { emoji })));
+  $('reactions').append(el('span', 'sep'));
+  renderThrows($('reactions'));
 }
 socket.on('reaction', ({ id, emoji }) => {
   const card = document.querySelector(`.player[data-id="${CSS.escape(id)}"]`);
@@ -546,13 +609,15 @@ function renderChat() {
     const body = el('div');
     const head = el('div', 'head');
     head.append(el('b', '', m.from), el('time', '', clock(m.t)));
-    body.append(head, el('div', '', m.k ? t(m.k) : m.text));
+    body.append(head, el('div', '', m.k ? t(m.k, m.p) : m.text));
     row.append(avatar(m.avatar), body);
     return row;
   }));
   if (atEnd) log.scrollTop = log.scrollHeight;
   const dead = s.me.spectator || (s.phase !== 'lobby' && !s.me.alive);
-  const can = channel !== 'main' || (s.phase !== 'night' && (!dead || s.phase === 'ended' || s.phase === 'lobby'));
+  const muted = s.me.silenced && ['day', 'vote', 'questions', 'verdict'].includes(s.phase);
+  const barred = s.phase === 'defense' && s.trial?.accused !== s.me.id;
+  const can = channel !== 'main' || (s.phase !== 'night' && !muted && !barred && (!dead || s.phase === 'ended' || s.phase === 'lobby'));
   $('chatInput').disabled = !can;
   $('chatInput').placeholder = t(can ? 'ui.chatPh' : 'ui.chatOff');
 }
@@ -594,9 +659,11 @@ function renderWin(isHost) {
   $('winTitle').textContent = t(`win.${s.winner}`);
   const side = ['mafia', 'don'].includes(s.me.role) ? 'mafia' : s.me.role === 'maniak' ? 'maniak' : 'town';
   $('winSub').textContent = !s.me.role || s.winner === 'draw' ? '' : t(side === s.winner ? 'win.you' : 'win.lost');
-  $('winRoles').replaceChildren(...s.players.map((p) => el('li', '', `${p.name} — ${p.role ? `${ICONS[p.role]} ${t(`role.${p.role}`)}` : ''}`)));
+  $('winRoles').replaceChildren(...s.players.map((p) => el('li', '', `${p.name} — ${p.role ? `${roleIcon(p.role)} ${roleName(p.role)}` : ''}`)));
   $('winTour').replaceChildren(...[tournamentTable()].filter(Boolean));
   $('winLog').replaceChildren(...s.secretLog.map((x) => el('div', '', t(x.k, x.p))));
+  $('winMemories').replaceChildren(...memoriesNodes());
+  $('winRematch').replaceChildren(...(s.me.spectator ? [] : [rematchButton()]));
   $('restartBtn').classList.toggle('hidden', !isHost);
   if (!$('confetti').childElementCount) {
     for (let i = 0; i < 60; i++) {
@@ -609,7 +676,10 @@ function renderWin(isHost) {
   }
 }
 
+let lastBeat = 0;
 function tick() {
+  // Səsvermənin son 10 saniyəsində ürək döyüntüsü
+  if (state?.phase === 'vote' && endsAt - Date.now() < 10000 && Date.now() - lastBeat > 990) { lastBeat = Date.now(); Sound.play('heart'); }
   const left = state && endsAt !== null && phaseTotal ? Math.max(0, (endsAt - Date.now()) / phaseTotal) : 0;
   $('timebar').style.width = `${Math.min(1, left) * 100}%`;
   if (!state || endsAt === null) { $('timer').textContent = ''; return; }
@@ -652,7 +722,12 @@ const panels = {
     select.onchange = () => { lang = select.value; local.set('lang', lang); applyLang(); panels.settings(); };
     const row = el('label', 'rule', t('ui.lang'));
     row.append(select);
-    modal(...nodes, row);
+    const voice = el('input');
+    Object.assign(voice, { type: 'checkbox', checked: narrator });
+    voice.onchange = () => { narrator = voice.checked; local.set('narrator', narrator ? '1' : '0'); };
+    const voiceRow = el('label', 'rule', t('ui.narrator'));
+    voiceRow.append(voice);
+    modal(...nodes, voiceRow, row);
   },
 
   profile() {
@@ -701,7 +776,7 @@ const panels = {
       }));
       const grid = el('div', 'stats');
       for (const [k, v] of [['prof.level', p.level], ['prof.stats', p.games], ['prof.wins', p.wins], ['prof.losses', p.losses],
-        ['prof.rate', `${p.winRate}%`], ['prof.points', p.points], ['prof.fav', p.favorite ? t(`role.${p.favorite}`) : '—']]) {
+        ['prof.rate', `${p.winRate}%`], ['prof.points', p.points], ['prof.fav', p.favorite ? roleName(p.favorite) : '—']]) {
         const c = el('div', 'stat');
         c.append(el('b', '', String(v)), el('span', 'muted', t(k)));
         grid.append(c);
@@ -712,9 +787,9 @@ const panels = {
       fill.style.width = `${((p.xp - base) / (p.nextXp - base)) * 100}%`;
       xp.append(fill);
       const games = res.history.map((g) => el('div', 'line',
-        `${new Date(g.at).toLocaleDateString(lang)} · ${ICONS[g.mine.role]} ${t(`role.${g.mine.role}`)} · ${t(g.mine.won ? 'won' : 'lost')} · ${g.ranked ? `+${g.mine.points} ${t('pts')}` : t('unranked')}`));
+        `${new Date(g.at).toLocaleDateString(lang)} · ${roleIcon(g.mine.role)} ${g.mine.roleName || roleName(g.mine.role)} · ${t(g.mine.won ? 'won' : 'lost')} · ${g.ranked ? `+${g.mine.points} ${t('pts')}` : t('unranked')}${g.mine.mvp ? ' · 🏅' : ''}`));
       const nodes = [el('h2', '', t('ui.profile')), head, picker, save, grid, xp, el('div', 'muted', `XP ${p.xp} / ${p.nextXp}`),
-        el('h3', '', t('prof.history')), ...(games.length ? games : [el('div', 'muted', t('prof.noGames'))]),
+        profileMemories(), button(t('roles.title'), 'ghost', () => openPanel('roles')), el('h3', '', t('prof.history')), ...(games.length ? games : [el('div', 'muted', t('prof.noGames'))]),
         button(t('prof.copyKey'), 'ghost', () => copy(local.get('profile') || '')), ...importBox()];
       if (!config.persistent) nodes.push(el('p', 'muted', t('prof.temp')));
       modal(...nodes);
@@ -825,6 +900,8 @@ $('chatForm').onsubmit = (e) => {
 
 fetch('/config').then((r) => r.json()).then((c) => {
   config = c;
+  PORTRAITS = c.portraits || {};
+  if (state) render();
   $('subBox').classList.toggle('hidden', !c.paid);
   $('subContact').textContent = c.contact;
   $('license').value = local.get('license') || '';
