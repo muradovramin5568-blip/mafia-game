@@ -59,10 +59,23 @@
       <div class="col-main">
         <section id="roleCard" class="role hidden"></section>
         <div id="nextTop" class="stack"></div>
-        <section id="prompt" class="panel prompt"></section>
-        <div id="voiceBar" class="voicebar hidden"></div>
-        <div id="reactions" class="reactions hidden"></div>
+        <div id="dock">
+          <div id="ticker" class="ticker hidden"></div>
+          <section id="prompt" class="panel prompt"></section>
+          <div id="voiceBar" class="voicebar hidden"></div>
+          <div id="reactions" class="reactions hidden"></div>
+          <nav class="toolrow">
+            <button type="button" id="toolChat"></button>
+            <button type="button" id="toolInfo"></button>
+            <button type="button" id="toolReact"></button>
+            <button type="button" id="toolMore"></button>
+            <button type="button" id="toolMenu"></button>
+            <button type="button" id="toolFull"></button>
+          </nav>
+        </div>
+        <button type="button" id="compactOn" class="ghost small hidden"></button>
         <section id="players" class="players"></section>
+        <div id="sheetNotes" class="stack"></div>
         <section id="voteResult" class="panel hidden"></section>
         <div id="nextBottom" class="stack"></div>
       </div>
@@ -87,6 +100,12 @@
       </aside>
     </div>
   </main>
+
+  <div id="sheet" class="sheet hidden">
+    <div class="sheet-head"><b id="sheetTitle"></b><button type="button" id="sheetClose" class="ghost small">✕</button></div>
+    <div id="sheetChat"></div>
+    <div id="sheetInfo" class="stack"></div>
+  </div>
 
   <div id="modal" class="modal hidden"><div class="modal-box panel"><button id="modalClose" class="ghost small close">✕</button><div id="modalBody"></div></div></div>
 
@@ -126,6 +145,7 @@
   <script src="app.js"></script>
   <script src="voice.js"></script>
   <script src="next.js"></script>
+  <script src="compact.js"></script>
   <script type="module" src="table3d.js"></script>
 </body>
 </html>

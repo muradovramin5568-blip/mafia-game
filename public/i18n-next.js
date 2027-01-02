@@ -695,3 +695,10 @@ for (const [code, extra] of Object.entries({
     'gest.hint': 'Press 👉 on the player you want to point at.',
   },
 })) Object.assign(I18N[code], extra);
+
+// Kompakt rejim
+for (const [code, extra] of Object.entries({
+  az: { 'cmp.chat': 'Çat', 'cmp.info': 'Rolum', 'cmp.react': 'Reaksiya', 'cmp.more': 'Daha çox', 'cmp.menu': 'Menyu', 'cmp.exit': 'Geniş', 'cmp.enter': 'Tam səhnə' },
+  tr: { 'cmp.chat': 'Sohbet', 'cmp.info': 'Rolüm', 'cmp.react': 'Tepki', 'cmp.more': 'Daha fazla', 'cmp.menu': 'Menü', 'cmp.exit': 'Geniş', 'cmp.enter': 'Tam sahne' },
+  en: { 'cmp.chat': 'Chat', 'cmp.info': 'My role', 'cmp.react': 'React', 'cmp.more': 'More', 'cmp.menu': 'Menu', 'cmp.exit': 'Wide', 'cmp.enter': 'Full scene' },
+})) Object.assign(I18N[code], extra);

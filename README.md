@@ -2,6 +2,10 @@
 
 5–12 nəfərlik real vaxt Mafia platforması (Node.js, Express, Socket.IO).
 
+## Kompakt rejim
+
+Otaqda səhnə tam ekranı tutur, mərhələnin düyməsi həmişə aşağıdadır. Çat, rol, qeydlər və tarixçə alt düymələrlə açılır. "Geniş" düyməsi əvvəlki görünüşə qaytarır.
+
 ## Söz növbəsi, jestlər və danışan oyunçu
 
 - **Söz növbəsi** (otaq ayarı): gündüz hər canlı oyunçuya 30 saniyə verilir, yalnız o yazır və eşidilir. Sonra səsvermə başlayır.

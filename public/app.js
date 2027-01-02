@@ -144,6 +144,7 @@ function enter(res) {
 }
 function goHome() {
   Voice.stop(false);
+  window.Compact?.off();
   state = prev = null;
   armed = null;
   firstPick = null;
@@ -310,6 +311,7 @@ function render() {
   $('announce').replaceChildren(...s.news.map((n) => el('div', '', t(n.k, n.p))));
   renderRole();
   renderPrompt(isHost);
+  window.Compact?.before();
   renderPlayers();
   renderReactions();
   renderVoteResult();
@@ -317,6 +319,7 @@ function render() {
   renderSide(isHost);
   renderWin(isHost);
   renderNext();
+  window.Compact?.after();
 }
 
 function renderRole() {
@@ -573,7 +576,8 @@ function seatAtTable(cards) {
     box.classList.remove('table');
     return stage;
   }
-  box.style.height = '';
+  const full = window.Compact?.stageHeight();
+  box.style.height = !stage && full ? `${full}px` : '';
   const table = box.clientWidth >= 640 || cards.length <= 8;
   box.classList.toggle('table', table);
   if (!table) return cards;
@@ -606,6 +610,7 @@ function seat3d(stage, cards) {
     room: s.code,
     scene: `${s.phase}:${s.round}`,
     title: ['night', 'day', 'vote', 'defense', 'verdict'].includes(s.phase) ? $('phaseName').textContent : null,
+    height: window.Compact?.stageHeight(),
     steady: s.phase === 'vote' || s.phase === 'verdict' || !!s.me.action || !!armed,
   });
 }

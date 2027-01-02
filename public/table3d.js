@@ -391,7 +391,7 @@ function create() {
       camera.updateMatrixWorld();
       const outside = points.some((p) => {
         const v = p.clone().project(camera);
-        return Math.abs(v.x) > (tall ? 0.86 : 0.88) || v.y > 0.72 || v.y < -0.82;
+        return Math.abs(v.x) > (tall ? 0.86 : 0.88) || v.y > (data?.height ? 0.64 : 0.72) || v.y < -0.82;
       });
       if (!outside) break;
       distance *= 1.04;
@@ -422,15 +422,30 @@ function create() {
   // Lövhələr kamera ilə birlikdə hərəkət edir
   function placeCards() {
     const { cards, places, width, height, tall } = view;
-    cards.forEach((card, k) => {
+    const spots = cards.map((card, k) => {
       const p = places[k];
       const below = p.front > 0.45;
       const v = new THREE.Vector3(p.x, below ? 1.05 : 2.08, p.z).project(camera);
       const half = tall ? 40 : 60;
-      card.style.left = `${Math.min(width - half, Math.max(half, (v.x + 1) * 0.5 * width))}px`;
-      card.style.top = `${Math.min(height - (below ? 70 : 0), Math.max(below ? 0 : 60, (1 - v.y) * 0.5 * height))}px`;
+      const h = card.offsetHeight;
+      const min = below ? 0 : data?.height ? 44 + h : 60;
+      const x = Math.min(width - half, Math.max(half, (v.x + 1) * 0.5 * width));
+      const y = Math.min(height - (below ? 70 : 0), Math.max(min, (1 - v.y) * 0.5 * height));
       card.classList.toggle('below', below);
+      return { card, x, w: card.offsetWidth, h, below, top: below ? y : y - h };
     });
+    // Sıx otaqda lövhələr üst-üstə düşməsin: sonrakı aşağı sürüşür
+    const placed = [];
+    for (const a of spots.sort((m, n) => m.top - n.top)) {
+      for (const b of placed) {
+        if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.top < b.top + b.h && a.top + a.h > b.top) a.top = b.top + b.h + 2;
+      }
+      a.top = Math.min(a.top, height - a.h - 2);
+      placed.push(a);
+      placed.sort((m, n) => m.top - n.top);
+      a.card.style.left = `${a.x}px`;
+      a.card.style.top = `${a.below ? a.top : a.top + a.h}px`;
+    }
   }
 
   // Səhnə başlığı: "Gecə 1", "Səsvermə" və s.
@@ -461,7 +476,7 @@ function create() {
     data = info;
     const width = box.clientWidth || 600;
     const tall = width < 640;
-    const height = tall ? 620 : 600;
+    const height = info.height || (tall ? 620 : 600);
     box.style.height = `${height}px`;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
